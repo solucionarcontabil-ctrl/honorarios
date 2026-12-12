@@ -271,3 +271,44 @@ class LoginTest(TestCase):
             call_command("redefinir_senha", stdout=open("/dev/null", "w"))
         u.refresh_from_db()
         self.assertTrue(u.check_password("senha-nova-forte-987"))
+
+
+class EmpresaAtivaTest(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.a = Cliente.objects.create(nome="Alfa Ltda", documento="11222333000181")
+        self.b = Cliente.objects.create(nome="Beta Ltda", documento="11444777000161")
+        self.client.force_login(get_user_model().objects.create_user("eq", password="x"))
+
+    def test_abrir_tela_do_cliente_ativa_a_empresa(self):
+        r = self.client.get(f"/folha/{self.a.pk}/")
+        self.assertEqual(self.client.session["empresa_ativa"], self.a.pk)
+        self.assertContains(self.client.get("/"), "Alfa Ltda")
+        self.assertTrue(r.status_code in (200, 302))
+
+    def test_trocar_empresa_mantem_a_tela(self):
+        self.client.get(f"/folha/{self.a.pk}/")
+        r = self.client.post("/empresa/ativar/", {"cliente": self.b.pk, "proximo": f"/folha/{self.a.pk}/"})
+        self.assertRedirects(r, f"/folha/{self.b.pk}/", fetch_redirect_response=False)
+        self.assertEqual(self.client.session["empresa_ativa"], self.b.pk)
+        r = self.client.post("/empresa/ativar/", {"cliente": "", "proximo": "//site-externo"})
+        self.assertRedirects(r, "/", fetch_redirect_response=False)
+        self.assertNotIn("empresa_ativa", self.client.session)
+
+    def test_competencia(self):
+        self.client.post("/competencia/", {"mes": "12", "ano": "2026"})
+        r = self.client.post("/competencia/", {"acao": "proximo", "proximo": "/obrigacoes/?mes=2026-12&x=1"})
+        self.assertEqual(self.client.session["competencia"], "2027-01")
+        self.assertRedirects(r, "/obrigacoes/?mes=2027-01&x=1", fetch_redirect_response=False)
+        self.client.post("/competencia/", {"acao": "anterior"})
+        self.client.post("/competencia/", {"acao": "anterior"})
+        self.assertEqual(self.client.session["competencia"], "2026-11")
+
+    def test_menu_marca_item_atual(self):
+        r = self.client.get("/referencias/")
+        ativos = [i["rotulo"] for _, itens in r.context["menu"] for i in itens if i["ativo"]]
+        self.assertEqual(ativos, ["Tabelas de referência"])
+        self.assertNotContains(r, "Importar do Phoenix")  # só administrador
+
+    def test_integracoes(self):
+        self.assertContains(self.client.get("/integracoes/"), "Integra Contador")

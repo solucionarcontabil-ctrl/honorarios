@@ -77,7 +77,14 @@ class Documento(models.Model):
         return gzip.decompress(bytes(self.xml_gz))
 
     @property
+    def de_phoenix(self):
+        """Nota trazida do Phoenix: guardamos um resumo em JSON até chegar o XML oficial."""
+        return self.nome_arquivo.startswith("phoenix-")
+
+    @property
     def nome_download(self):
+        if self.de_phoenix:
+            return f"{self.chave}.json"
         return self.nome_arquivo if self.nome_arquivo.lower().endswith(".xml") else f"{self.chave}.xml"
 
     @property

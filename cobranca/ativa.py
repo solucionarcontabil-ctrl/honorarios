@@ -155,6 +155,9 @@ def menu(request):
             _item("Configurações", "bi-gear", reverse("configuracao"), "/configuracoes/"),
         ]),
     ]
+    if request.user.is_staff:
+        secoes[-1][1].insert(2, _item("Importar do Phoenix", "bi-box-arrow-in-down", reverse("importar_phoenix"),
+                                      "/cadastros/importar-phoenix/"))
     caminho = request.path
     # quando há empresa ativa, as rotas da empresa não devem acender o item genérico
     for _, itens in secoes:

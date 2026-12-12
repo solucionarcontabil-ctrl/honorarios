@@ -75,6 +75,25 @@ Tudo registra **quem fez** (você ou seu pai): quem criou, quem deu baixa e quem
 
 ---
 
+### Layout novo, empresa ativa e competência
+- Menu lateral escuro com as seções **Empresa ativa**, **Escritório** e **Sistema** (no celular, o botão "Menu" abre e fecha).
+- Barra fixa no topo com a **empresa ativa** e a **competência** (‹ mês/ano ›). Abrir qualquer tela de um cliente já ativa a empresa;
+  trocar a empresa na barra leva para a mesma tela da nova empresa; trocar a competência atualiza o mês da tela aberta.
+- O painel mostra um resumo da empresa ativa (obrigações, honorários, notas, funcionários, lançamentos do mês).
+
+### Tabelas oficiais e cadastros
+- **Tabelas de referência** (menu Sistema): CFOP, CBO, municípios do IBGE, CID-10, ajustes do ICMS no SPED e verbas de folha, com busca.
+- Cidade do cliente e CBO do funcionário têm busca automática (o CBO é conferido com a tabela oficial); o CFOP mostra a descrição ao passar o mouse.
+- **Fornecedores** e **Produtos** por empresa (menu Empresa ativa).
+- **Integrações Receita**: situação de cada integração (XML, Integra Contador, eSocial, DCTFWeb, SPED).
+
+### Importar dados do Phoenix (só administrador)
+Menu **Sistema → Importar do Phoenix**: envie o HTML exportado do Muse. O sistema lê só os dados (não executa nada do arquivo),
+mostra uma **prévia** e grava depois de você confirmar. Entram apenas empresas cujo CNPJ já é cliente cadastrado:
+fornecedores, produtos, funcionários, plano de contas (só para quem ainda não tem) e notas de entrada e saída.
+Nada que já existe é alterado, e repetir a importação não duplica. As notas entram como resumo; quando o XML oficial
+for enviado na Central de XMLs, ele substitui o resumo. Os dependentes vêm só como quantidade (anotada na ficha) — cadastre nome e nascimento.
+
 ## Testar no seu computador (antes da nuvem)
 
 **Windows**

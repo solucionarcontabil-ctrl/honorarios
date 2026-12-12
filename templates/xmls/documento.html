@@ -5,8 +5,10 @@
   <div><h4 class="mb-0">{{ d.get_modelo_display }} nº {{ d.numero }}{% if d.serie %}/{{ d.serie }}{% endif %}</h4>
     <div class="text-muted small">Chave {{ d.chave }}</div></div>
   <div class="d-flex gap-2 align-items-center"><span class="badge fs-6 {% if d.situacao == 'AUTORIZADA' %}bg-success{% else %}bg-secondary{% endif %}">{{ d.get_situacao_display }}</span>
-    <a href="?baixar=1" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Baixar XML</a></div>
+    <a href="?baixar=1" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Baixar {% if d.de_phoenix %}resumo{% else %}XML{% endif %}</a></div>
 </div>
+{% if d.de_phoenix %}<div class="alert alert-warning small">Nota trazida do Phoenix: aqui há só um resumo (sem o XML oficial).
+  Ao enviar o XML desta nota na Central de XMLs, ele substitui este resumo automaticamente.</div>{% endif %}
 <div class="row g-3">
   <div class="col-lg-6"><div class="card shadow-sm"><div class="card-body"><table class="table table-sm mb-0">
     <tr><th>Emissão</th><td>{{ d.emissao|date:"d/m/Y" }}</td></tr>

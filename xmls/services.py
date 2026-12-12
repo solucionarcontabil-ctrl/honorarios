@@ -115,7 +115,10 @@ def importar(arquivos, usuario=None):
                 except IntegrityError:
                     lote.repetidos += 1
             for d in docs:
-                if Documento.objects.filter(chave=d["chave"]).exists():
+                existente = Documento.objects.filter(chave=d["chave"]).first()
+                if existente and existente.de_phoenix:
+                    existente.delete()  # o XML oficial substitui o resumo trazido do Phoenix
+                elif existente:
                     lote.repetidos += 1
                     continue
                 emit = clientes.achar(d["emit_doc"])
@@ -216,7 +219,7 @@ def zip_xmls(qs):
     nomes = set()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for d in qs.only("chave", "nome_arquivo", "xml_gz", "modelo").iterator():
-            nome = f"{d.modelo}/{d.chave}.xml"
+            nome = f"{d.modelo}/{d.chave}.{'json' if d.de_phoenix else 'xml'}"
             if nome in nomes:
                 continue
             nomes.add(nome)

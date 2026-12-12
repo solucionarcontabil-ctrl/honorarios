@@ -10,3 +10,4 @@ urlpatterns = [
     path("cadastros/<int:cid>/produtos/novo/", views.produto_form, name="produto_novo"),
     path("cadastros/<int:cid>/produtos/<int:pk>/", views.produto_form, name="produto"),
 ]
+urlpatterns.append(path("cadastros/importar-phoenix/", views.importar_phoenix, name="importar_phoenix"))

@@ -171,8 +171,8 @@ def faturamento(request, cliente_id):
 def documento(request, pk):
     d = get_object_or_404(Documento, pk=pk)
     if request.GET.get("baixar"):
-        resp = HttpResponse(d.xml, content_type="application/xml")
-        resp["Content-Disposition"] = f'attachment; filename="{d.chave}.xml"'
+        resp = HttpResponse(d.xml, content_type="application/json" if d.de_phoenix else "application/xml")
+        resp["Content-Disposition"] = f'attachment; filename="{d.nome_download}"'
         return resp
     from .models import Evento
     return render(request, "xmls/documento.html", {"d": d, "eventos": Evento.objects.filter(chave=d.chave)})
