@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Tabelas de referência{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h4 class="mb-0">Tabelas de referência</h4>
+  <p>Tabelas oficiais para consulta. A tabela de verbas mostra as incidências no código do Contmatic, ainda sem tradução — <a href="{% url 'folha_tabelas' %}">as tabelas legais da folha (INSS, IRRF…) ficam aqui</a>.</p></div></div>
+<ul class="nav nav-pills mb-3">{% for k, nome, n in abas %}<li class="nav-item mb-1"><a class="nav-link{% if k == chave %} active{% endif %}" href="?t={{ k }}">{{ nome }} <small class="opacity-75">{{ n }}</small></a></li>{% endfor %}</ul>
+<form class="row g-2 mb-3"><input type="hidden" name="t" value="{{ chave }}">
+  <div class="col-md-6"><input name="q" value="{{ q }}" class="form-control" placeholder="Buscar por código ou descrição…" autofocus></div>
+  {% if chave == 'municipios' %}<div class="col-md-2"><input name="uf" value="{{ request.GET.uf }}" class="form-control" placeholder="UF" maxlength="2"></div>{% endif %}
+  <div class="col-auto"><button class="btn btn-primary"><i class="bi bi-search"></i> Buscar</button></div>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0">
+  <thead><tr>{% for c in cab %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for l in linhas %}<tr>{% for v in l %}<td class="{% if forloop.first %}fw-semibold text-nowrap{% endif %}">{{ v }}</td>{% endfor %}</tr>
+  {% empty %}<tr><td colspan="{{ cab|length }}" class="text-center text-muted py-4">Nada encontrado.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+  <span>{{ pagina.paginator.count }} registro(s){% if q %} para "{{ q }}"{% endif %}</span>
+  <span>{% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?t={{ chave }}&q={{ q|urlencode }}&p={{ pagina.previous_page_number }}">‹ anterior</a>{% endif %}
+    página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?t={{ chave }}&q={{ q|urlencode }}&p={{ pagina.next_page_number }}">próxima ›</a>{% endif %}</span>
+</div>
+{% endblock %}

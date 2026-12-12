@@ -76,8 +76,31 @@ def painel(request):
         "pendente_geracao": len([i for i in services.previa_mensalidades(competencia_atual) if not i["ja_existe"]]),
         "competencia_atual": competencia_atual,
         **_resumo_escritorio(request.user, hoje),
+        "resumo_ativa": _resumo_empresa(request.empresa_ativa, request.competencia, hoje) if request.empresa_ativa else None,
     }
     return render(request, "cobranca/painel.html", ctx)
+
+
+def _resumo_empresa(c, comp, hoje):
+    """Cartão do painel com a empresa ativa (como o dashboard do Muse)."""
+    from datetime import timedelta
+
+    from folha.models import Empregado, Folha
+    from obrigacoes.models import Entrega
+    from xmls.models import Documento
+    abertas = Entrega.objects.filter(cliente=c, status__in=[Entrega.PENDENTE, Entrega.ANDAMENTO])
+    notas = Documento.objects.filter(Q(cliente_emitente=c) | Q(cliente_destinatario=c), competencia=comp)
+    return {
+        "obrig_abertas": abertas.count(), "obrig_atrasadas": abertas.filter(prazo__lt=hoje).count(),
+        "obrig_semana": abertas.filter(prazo__lte=hoje + timedelta(days=7)).order_by("prazo")[:5],
+        "honorarios_abertos": c.cobrancas.filter(status=Cobranca.ABERTA).aggregate(s=Sum("valor"))["s"] or 0,
+        "honorarios_vencidos": c.cobrancas.filter(status=Cobranca.ABERTA, vencimento__lt=hoje).count(),
+        "notas_emitidas": notas.filter(cliente_emitente=c).count(),
+        "notas_recebidas": notas.filter(cliente_destinatario=c).exclude(cliente_emitente=c).count(),
+        "funcionarios": Empregado.objects.filter(cliente=c, ativo=True).count(),
+        "ultima_folha": Folha.objects.filter(cliente=c, tipo="MENSAL").order_by("-competencia").first(),
+        "lancamentos_mes": c.lancamentos.filter(data__year=comp.year, data__month=comp.month).count(),
+    }
 
 
 def _resumo_escritorio(usuario, hoje):
@@ -541,4 +564,13 @@ def completar_lote(request):
     return render(request, "cobranca/completar_lote.html", {
         "clientes": qs.order_by("nome"), "filtro": filtro, "regimes": Cliente.REGIMES, "usuarios": equipe(),
         "qtd_outro": Cliente.objects.filter(ativo=True, regime="OUTRO").count(),
+    })
+
+
+@login_required
+def integracoes(request):
+    """Situação de cada integração com o governo (o que já existe e o que depende de certificado/contrato)."""
+    from obrigacoes.models import Certificado
+    return render(request, "cobranca/integracoes.html", {
+        "cert_escritorio": Certificado.objects.filter(cliente__isnull=True, ativo=True).order_by("-validade_fim").first(),
     })

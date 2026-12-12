@@ -1,0 +1,6 @@
+{% extends "cadastros/_lista.html" %}{% load referencias %}
+{% block tabela %}<thead><tr><th>Código</th><th>Descrição</th><th>Un.</th><th>NCM</th><th>CFOP</th><th>CST/CSOSN</th><th class="text-end">ICMS %</th></tr></thead>
+<tbody>{% for p in pagina %}<tr onclick="location='{% url 'produto' c.pk p.pk %}'" style="cursor:pointer" class="{% if not p.ativo %}text-muted{% endif %}">
+  <td class="text-nowrap">{{ p.codigo }}</td><td class="fw-semibold">{{ p.descricao }}{% if p.grupo %}<br><small class="text-muted fw-normal">{{ p.grupo }}</small>{% endif %}</td><td>{{ p.unidade }}</td><td>{{ p.ncm }}</td>
+  <td title="{{ p.cfop|cfop_nome }}">{{ p.cfop }}</td><td>{{ p.situacao_tributaria }}</td><td class="text-end">{{ p.aliquota_icms|default_if_none:"" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Nenhum produto.</td></tr>{% endfor %}</tbody>{% endblock %}

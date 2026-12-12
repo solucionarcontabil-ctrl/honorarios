@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} — {{ c }}{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h4 class="mb-0">{{ titulo }}</h4><p>{{ c }} · {{ total }} cadastro(s)</p></div>
+  <a href="{% if tipo == 'fornecedores' %}{% url 'fornecedor_novo' c.pk %}{% else %}{% url 'produto_novo' c.pk %}{% endif %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Novo</a></div>
+<form class="row g-2 mb-3"><div class="col-md-6"><input name="q" value="{{ q }}" class="form-control" placeholder="Buscar…"></div>
+  <div class="col-auto"><div class="form-check mt-2"><input type="checkbox" name="inativos" value="1" id="in" class="form-check-input" {% if request.GET.inativos %}checked{% endif %} onchange="this.form.submit()"><label for="in" class="form-check-label small">mostrar inativos</label></div></div>
+  <div class="col-auto"><button class="btn btn-outline-primary"><i class="bi bi-search"></i></button></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle">
+  {% block tabela %}{% endblock %}
+</table></div></div>
+<div class="d-flex justify-content-end gap-2 mt-2 small">{% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&p={{ pagina.previous_page_number }}">‹</a>{% endif %}
+  <span class="align-self-center">página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&p={{ pagina.next_page_number }}">›</a>{% endif %}</div>
+{% endblock %}

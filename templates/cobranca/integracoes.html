@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Integrações Receita{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h4 class="mb-0">Integrações com o governo</h4>
+  <p>O que o sistema já faz e o que depende do certificado digital do escritório e de contratos.</p></div></div>
+<div class="alert alert-light border small"><i class="bi bi-shield-lock"></i> Certificado A1 do escritório:
+  {% if cert_escritorio %}<b>{{ cert_escritorio.titular }}</b>, válido até {{ cert_escritorio.validade_fim|date:"d/m/Y" }}{% else %}<b>não cadastrado</b> — cadastre em <a href="{% url 'certificados' %}">Certificados</a> (o sistema só lê a validade; o arquivo não fica guardado).{% endif %}</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>Notas fiscais (XML)</h6><span class="badge bg-success">em uso</span></div>
+    <p class="small mb-0">Importação de XMLs (arquivo ou ZIP), resumo por CFOP, IBS/CBS, faturamento e RBT12. <b>Próximo passo:</b> captura automática na SEFAZ (Distribuição DF-e) e no Portal Nacional da NFS-e, com certificado.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>Integra Contador (SERPRO)</h6><span class="badge bg-warning text-dark">aguardando contrato</span></div>
+    <p class="small mb-0">Consulta de pendências, PGDAS-D, DCTFWeb, caixa postal do e-CAC e procurações. Depende do contrato na Loja SERPRO e do certificado do escritório.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>eSocial</h6><span class="badge bg-warning text-dark">próxima etapa</span></div>
+    <p class="small mb-0">Folha calculada no sistema; falta gerar, assinar e transmitir os eventos (S-2200, S-1200, S-1210, S-2230, S-2299). Depende do certificado e do leiaute S-1.3.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>DCTFWeb / FGTS Digital / EFD-Reinf</h6><span class="badge bg-warning text-dark">próxima etapa</span></div>
+    <p class="small mb-0">Os valores já saem prontos na folha e nas apurações; a transmissão vem junto com o eSocial e o Integra Contador.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>SPED (ECD, ECF, EFD ICMS/IPI, Contribuições)</h6><span class="badge bg-secondary">etapa 2</span></div>
+    <p class="small mb-0">Escrituração e apurações já existem; a geração dos arquivos vem com os manuais oficiais, para validar no PVA.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between"><h6>Tabelas oficiais</h6><span class="badge bg-success">em uso</span></div>
+    <p class="small mb-0">CFOP, CBO, municípios, CID-10, ajustes do ICMS (SPED) e verbas — em <a href="{% url 'referencias' %}">Tabelas de referência</a>.</p></div></div></div>
+</div>
+<p class="small text-muted mt-3">Nada é transmitido a nenhum órgão enquanto essas integrações não forem ativadas.</p>
+{% endblock %}

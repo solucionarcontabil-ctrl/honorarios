@@ -1,9 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import ativa, views
 
 urlpatterns = [
     path("", views.painel, name="painel"),
+    path("empresa/ativar/", ativa.ativar, name="ativar_empresa"),
+    path("competencia/", ativa.competencia, name="competencia"),
+    path("integracoes/", views.integracoes, name="integracoes"),
     path("clientes/", views.clientes_lista, name="clientes"),
     path("clientes/novo/", views.cliente_form, name="cliente_novo"),
     path("clientes/completar/", views.completar_lote, name="clientes_completar"),

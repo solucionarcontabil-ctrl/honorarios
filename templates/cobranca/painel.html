@@ -1,6 +1,22 @@
 {% extends "base.html" %}{% load moeda %}
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
+{% if resumo_ativa %}{% with r=resumo_ativa e=empresa_ativa %}
+<div class="card mb-3" style="border-left:4px solid var(--teal)"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+    <div><div class="small text-muted text-uppercase fw-bold" style="letter-spacing:.05em">Empresa ativa · {{ competencia_nome }}</div>
+      <h5 class="mb-0">{{ e }}</h5><small class="text-muted">{{ e.documento_formatado }} · {{ e.get_regime_display }}{% if e.responsavel %} · responsável {{ e.responsavel_nome }}{% endif %}</small></div>
+    <a href="{% url 'cliente_detalhe' e.pk %}" class="btn btn-outline-primary btn-sm">Abrir a empresa</a>
+  </div>
+  <div class="row g-2 small">
+    <div class="col-6 col-lg"><a href="{% url 'obrig_entregas' %}?q={{ e.nome|urlencode }}" class="d-block p-2 rounded border text-decoration-none text-reset h-100"><div class="text-muted">Obrigações em aberto</div><div class="fs-5 fw-semibold">{{ r.obrig_abertas }}{% if r.obrig_atrasadas %} <span class="badge bg-danger fs-6">{{ r.obrig_atrasadas }} atrasada(s)</span>{% endif %}</div></a></div>
+    <div class="col-6 col-lg"><a href="{% url 'cobrancas' %}?situacao=abertas&q={{ e.nome|urlencode }}" class="d-block p-2 rounded border text-decoration-none text-reset h-100"><div class="text-muted">Honorários em aberto</div><div class="fs-5 fw-semibold">{{ r.honorarios_abertos|brl }}{% if r.honorarios_vencidos %} <span class="badge bg-danger fs-6">{{ r.honorarios_vencidos }} vencido(s)</span>{% endif %}</div></a></div>
+    <div class="col-6 col-lg"><a href="{% url 'xml_cliente' e.pk %}?competencia={{ competencia|date:'Y-m' }}" class="d-block p-2 rounded border text-decoration-none text-reset h-100"><div class="text-muted">Notas no mês</div><div class="fs-5 fw-semibold">{{ r.notas_emitidas }} emitidas · {{ r.notas_recebidas }} recebidas</div></a></div>
+    <div class="col-6 col-lg"><a href="{% url 'contabil_cliente' e.pk %}" class="d-block p-2 rounded border text-decoration-none text-reset h-100"><div class="text-muted">Lançamentos no mês</div><div class="fs-5 fw-semibold">{{ r.lancamentos_mes }}</div></a></div>
+    <div class="col-6 col-lg"><a href="{% url 'folha_cliente' e.pk %}" class="d-block p-2 rounded border text-decoration-none text-reset h-100"><div class="text-muted">Folha</div><div class="fs-5 fw-semibold">{{ r.funcionarios }} ativo(s)</div><small class="text-muted">{% if r.ultima_folha %}última: {{ r.ultima_folha.competencia|date:"m/Y" }}{% else %}nenhuma calculada{% endif %}</small></a></div>
+  </div>
+</div></div>
+{% endwith %}{% endif %}
 {% if pendente_geracao %}
 <div class="alert alert-warning d-flex justify-content-between align-items-center">
   <span><i class="bi bi-lightning"></i> Há <b>{{ pendente_geracao }}</b> mensalidade(s) de {{ competencia_atual|mesano }} ainda não gerada(s).</span>

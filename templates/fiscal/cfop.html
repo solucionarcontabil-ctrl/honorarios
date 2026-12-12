@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load moeda %}
+{% extends "base.html" %}{% load referencias moeda %}
 {% block titulo %}Resumo por CFOP — {{ c }}{% endblock %}
 {% block conteudo %}
 {% include "fiscal/_menu.html" %}
@@ -8,7 +8,7 @@
   <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header bg-white"><b>{% if nome == 'saidas' %}Saídas (emitidas){% else %}Entradas (recebidas){% endif %}</b> <small class="text-muted">{{ bloco.qtd }} nota(s) autorizada(s)</small></div>
     <table class="table table-sm mb-0 small">
       <thead class="table-light"><tr><th>CFOP</th><th class="text-end">Valor dos produtos</th></tr></thead>
-      {% for cf, v in bloco.cfops %}<tr><td>{{ cf }}</td><td class="text-end">{{ v|brl }}</td></tr>{% empty %}<tr><td colspan="2" class="text-muted">—</td></tr>{% endfor %}
+      {% for cf, v in bloco.cfops %}<tr><td title="{{ cf|cfop_nome }}">{{ cf }} <small class="text-muted d-none d-xl-inline">{{ cf|cfop_nome|truncatechars:60 }}</small></td><td class="text-end">{{ v|brl }}</td></tr>{% empty %}<tr><td colspan="2" class="text-muted">—</td></tr>{% endfor %}
       <tr class="table-light"><th>Valor total das notas</th><td class="text-end fw-semibold">{{ bloco.totais.valor_total|brl }}</td></tr>
       <tr><th>ICMS</th><td class="text-end">{{ bloco.totais.valor_icms|brl }}</td></tr><tr><th>ICMS-ST</th><td class="text-end">{{ bloco.totais.valor_icms_st|brl }}</td></tr>
       <tr><th>IPI</th><td class="text-end">{{ bloco.totais.valor_ipi|brl }}</td></tr><tr><th>PIS / COFINS destacados</th><td class="text-end">{{ bloco.totais.valor_pis|brl }} / {{ bloco.totais.valor_cofins|brl }}</td></tr>

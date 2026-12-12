@@ -27,7 +27,15 @@ class EmpregadoForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Empregado
         exclude = ["cliente", "matricula", "criado_em", "demissao", "ativo"]
-        widgets = {"nascimento": DATA, "admissao": DATA, "fim_contrato": DATA, "observacoes": forms.Textarea(attrs={"rows": 2})}
+        widgets = {"nascimento": DATA, "admissao": DATA, "fim_contrato": DATA, "observacoes": forms.Textarea(attrs={"rows": 2}),
+                   "cbo": forms.TextInput(attrs={"data-busca": "cbo", "placeholder": "digite o código ou a ocupação"})}
+
+    def clean_cbo(self):
+        from referencias.models import Cbo
+        cbo = (self.cleaned_data.get("cbo") or "").strip()
+        if cbo and not Cbo.objects.filter(codigo=cbo).exists():
+            raise forms.ValidationError("CBO não encontrado na tabela oficial. Escolha da lista.")
+        return cbo
 
     def clean_cpf(self):
         cpf = so_digitos(self.cleaned_data["cpf"])

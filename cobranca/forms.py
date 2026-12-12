@@ -39,7 +39,8 @@ class ClienteForm(BootstrapMixin, forms.ModelForm):
             "cep", "endereco", "numero", "bairro", "cidade", "uf",
             "observacoes", "ativo",
         ]
-        widgets = {"observacoes": forms.Textarea(attrs={"rows": 3})}
+        widgets = {"observacoes": forms.Textarea(attrs={"rows": 3}),
+                   "cidade": forms.TextInput(attrs={"data-busca": "municipios", "data-uf": "id_uf"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -18,7 +18,7 @@ def arred(valor):
 class Configuracao(models.Model):
     """Configuração única do escritório (sempre registro id=1)."""
 
-    nome_escritorio = models.CharField("nome do escritório", max_length=120, default="Meu Escritório Contábil")
+    nome_escritorio = models.CharField("nome do escritório", max_length=120, default="Solucionar Contábil")
     cnpj = models.CharField("CNPJ", max_length=18, blank=True)
     telefone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)

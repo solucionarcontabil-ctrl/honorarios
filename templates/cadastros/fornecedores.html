@@ -1,0 +1,6 @@
+{% extends "cadastros/_lista.html" %}
+{% block tabela %}<thead><tr><th>Fornecedor</th><th>CNPJ/CPF</th><th>Cidade/UF</th><th>Contato</th><th>Conta contábil</th></tr></thead>
+<tbody>{% for f in pagina %}<tr onclick="location='{% url 'fornecedor' c.pk f.pk %}'" style="cursor:pointer" class="{% if not f.ativo %}text-muted{% endif %}">
+  <td class="fw-semibold">{{ f.nome }}{% if f.origem != 'MANUAL' %} <span class="badge bg-light text-dark border">{{ f.origem|lower }}</span>{% endif %}</td><td class="text-nowrap">{{ f.documento_formatado }}</td>
+  <td>{{ f.cidade }}{% if f.uf %}/{{ f.uf }}{% endif %}</td><td class="small">{{ f.telefone }} {{ f.email }}</td><td class="small">{{ f.conta_contabil }}</td></tr>
+{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Nenhum fornecedor.</td></tr>{% endfor %}</tbody>{% endblock %}

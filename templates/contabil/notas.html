@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load moeda %}
+{% extends "base.html" %}{% load referencias moeda %}
 {% block titulo %}Notas → lançamentos — {{ cliente }}{% endblock %}
 {% block conteudo %}
 {% include "contabil/_menu.html" %}
@@ -19,7 +19,7 @@
     <td>{% if i.tipo == 'SAIDA' %}<span class="badge bg-success-subtle text-success">venda</span>{% else %}<span class="badge bg-primary-subtle text-primary">compra</span>{% endif %}</td>
     <td>{{ i.doc.get_modelo_display }} {{ i.doc.numero }}</td><td>{{ i.doc.emissao|date:"d/m/Y" }}</td>
     <td class="small">{% if i.tipo == 'SAIDA' %}{{ i.doc.dest_nome|default:"consumidor" }}{% else %}{{ i.doc.emit_nome }}{% endif %}</td>
-    <td class="small">{{ i.doc.lista_cfops }}</td><td class="text-end">{{ i.valor|brl }}</td><td class="text-end small text-muted">{{ i.doc.valor_total|brl }}</td>
+    <td class="small" title="{% for c in i.doc.cfops %}{{ c }} {{ c|cfop_nome }}&#10;{% endfor %}">{{ i.doc.lista_cfops }}</td><td class="text-end">{{ i.valor|brl }}</td><td class="text-end small text-muted">{{ i.doc.valor_total|brl }}</td>
     <td class="small">{% if i.ja %}<i class="bi bi-check2"></i> lançada{% endif %}</td></tr>
   {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">Nenhuma nota operacional nesta competência.</td></tr>{% endfor %}</tbody>
 </table></div></div>

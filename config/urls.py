@@ -15,5 +15,7 @@ urlpatterns = [
     path("", include("contabil.urls")),
     path("", include("fiscal.urls")),
     path("", include("folha.urls")),
+    path("", include("referencias.urls")),
+    path("", include("cadastros.urls")),
     path("", include("cobranca.urls")),
 ]

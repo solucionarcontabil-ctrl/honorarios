@@ -36,6 +36,8 @@ INSTALLED_APPS = [
     "contabil",
     "fiscal",
     "folha",
+    "referencias",
+    "cadastros",
 ]
 
 MIDDLEWARE = [
@@ -47,6 +49,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "portal.middleware.PortalMiddleware",
+    "cobranca.ativa.EmpresaAtivaMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
