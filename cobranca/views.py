@@ -137,6 +137,8 @@ def clientes_lista(request):
         filtro = Q(nome__icontains=q) | Q(nome_fantasia__icontains=q) | Q(contato__icontains=q)
         if digitos:
             filtro |= Q(documento__contains=digitos)
+            if digitos == q.strip() and len(digitos) <= 6:  # número curto: também pelo código
+                filtro |= Q(codigo=int(digitos))
         qs = qs.filter(filtro)
     if request.GET.get("responsavel"):
         qs = qs.filter(responsavel_id=request.GET["responsavel"])

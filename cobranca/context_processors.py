@@ -1,3 +1,4 @@
+from django.db.models import F
 from django.utils import timezone
 
 from .models import Cliente, Configuracao
@@ -34,6 +35,8 @@ def escritorio(request):
         "competencia_nome": f"{MESES_LONGOS[comp.month]}/{comp.year}",
         "seletor_meses": MESES,
         "seletor_anos": sorted({*range(ano - 5, ano + 2), comp.year}),
-        "clientes_ativos": Cliente.objects.filter(ativo=True).only("pk", "nome", "nome_fantasia").order_by("nome"),
+        # pelo código, como no Domínio: digitar o número na lista já leva à empresa
+        "clientes_ativos": Cliente.objects.filter(ativo=True).only("pk", "codigo", "nome", "nome_fantasia")
+        .order_by(F("codigo").asc(nulls_last=True), "nome"),
         "iniciais_usuario": _iniciais(request.user.get_full_name() or request.user.username),
     }

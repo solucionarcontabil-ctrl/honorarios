@@ -3,7 +3,7 @@
 {% block conteudo %}
 <div class="d-flex flex-wrap justify-content-between align-items-start mb-3 gap-2">
   <div><h4 class="mb-0">{{ cliente }} {% if not cliente.ativo %}<span class="badge bg-secondary">Inativo</span>{% endif %}</h4>
-    <div class="text-muted">{{ cliente.nome }} · {{ cliente.documento_formatado }} · {{ cliente.get_regime_display }}{% if cliente.tem_funcionarios %} · com funcionários{% endif %}{% if cliente.inscricao_estadual %} · IE {{ cliente.inscricao_estadual }}{% endif %}{% if cliente.inscricao_municipal %} · IM {{ cliente.inscricao_municipal }}{% endif %}</div></div>
+    <div class="text-muted">{% if cliente.codigo %}Código {{ cliente.codigo }} · {% endif %}{{ cliente.nome }} · {{ cliente.documento_formatado }} · {{ cliente.get_regime_display }}{% if cliente.tem_funcionarios %} · com funcionários{% endif %}{% if cliente.inscricao_estadual %} · IE {{ cliente.inscricao_estadual }}{% endif %}{% if cliente.inscricao_municipal %} · IM {{ cliente.inscricao_municipal }}{% endif %}</div></div>
   <div class="d-flex gap-2">
     <div class="dropdown">
       <button class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-globe2"></i> Portal</button>

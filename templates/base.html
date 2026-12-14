@@ -51,7 +51,7 @@
     <div class="active-bar no-print{% if not empresa_ativa %} active-bar-none{% endif %}">
       <span class="active-bar-label">Empresa ativa:</span>
       {% if empresa_ativa %}
-        <a href="{% url 'cliente_detalhe' empresa_ativa.pk %}" class="text-decoration-none"><strong>{{ empresa_ativa }}</strong></a>
+        <a href="{% url 'cliente_detalhe' empresa_ativa.pk %}" class="text-decoration-none"><strong>{{ empresa_ativa.codigo_e_nome }}</strong></a>
         <span class="active-bar-cnpj">{{ empresa_ativa.documento_formatado }} · {{ empresa_ativa.get_regime_display }}</span>
       {% else %}
         <strong>nenhuma — escolha a empresa para trabalhar</strong>
@@ -67,7 +67,7 @@
         <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
         <select name="cliente" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Trocar empresa">
           <option value="">{% if empresa_ativa %}— sair da empresa —{% else %}Escolher empresa…{% endif %}</option>
-          {% for c in clientes_ativos %}<option value="{{ c.pk }}" {% if empresa_ativa and c.pk == empresa_ativa.pk %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          {% for c in clientes_ativos %}<option value="{{ c.pk }}" {% if empresa_ativa and c.pk == empresa_ativa.pk %}selected{% endif %}>{{ c.codigo_e_nome }}</option>{% endfor %}
         </select>
       </form>
     </div>

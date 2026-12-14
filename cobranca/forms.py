@@ -33,7 +33,7 @@ class ClienteForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Cliente
         fields = [
-            "nome", "nome_fantasia", "documento", "regime", "responsavel", "conta_recebimento",
+            "codigo", "nome", "nome_fantasia", "documento", "regime", "responsavel", "conta_recebimento",
             "tem_funcionarios", "inscricao_estadual", "inscricao_municipal",
             "contato", "email", "whatsapp",
             "cep", "endereco", "numero", "bairro", "cidade", "uf",

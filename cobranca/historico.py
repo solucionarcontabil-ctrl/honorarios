@@ -140,10 +140,10 @@ def _parecido(a, b):
 
 
 def casar(clientes_relatorio):
-    """Acha o cliente do sistema: código do Domínio (guardado nas observações) + nome; senão só pelo nome."""
+    """Acha o cliente do sistema: código do Domínio + nome; senão só pelo nome."""
     cadastro = list(Cliente.objects.all())
-    por_codigo = {}
-    for c in cadastro:
+    por_codigo = {c.codigo: c for c in cadastro if c.codigo}
+    for c in cadastro:  # cadastros antigos: código só nas observações
         m = re.search(r"C[óo]digo:?\s*(\d+)", c.observacoes or "")
         if m:
             por_codigo.setdefault(int(m[1]), c)

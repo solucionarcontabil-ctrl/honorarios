@@ -238,7 +238,28 @@ CNPJ/CPF/CEI/CAEPF:      11.444.777/0001-61                             Data de 
         p = Cliente.objects.get(documento="11222333000181")
         self.assertEqual(p.responsavel, fulano)  # o Contador da ficha vale mais que o responsável padrão da tela
         self.assertIn("Código 12", p.observacoes)
+        self.assertEqual(p.codigo, 12)
         self.assertEqual(Cliente.objects.count(), 1)
+        # o número do Domínio aparece no seletor de empresa e serve na busca
+        self.assertContains(self.client.get("/clientes/?q=12"), "PADARIA PAO QUENTE")
+        self.assertContains(self.client.get("/"), "12 · PADARIA PAO QUENTE LTDA")
+
+    def test_codigo_das_observacoes(self):
+        """Clientes cadastrados antes do campo código: a migração pega o 'Código N' das observações."""
+        import importlib
+
+        from django.apps import apps
+        mig = importlib.import_module("cobranca.migrations.0007_codigo_cliente")
+        a = Cliente.objects.create(nome="ASSATOSHI TAMINATO", documento="11222333000181", observacoes="Importado do Domínio — Código 27; CNAE x")
+        b = Cliente.objects.create(nome="B", documento="45723174000110", observacoes="Código 27 repetido")
+        c = Cliente.objects.create(nome="C", documento="11444777000161", observacoes="Código de acesso ao portal")
+        mig.codigo_das_observacoes(apps, None)
+        a.refresh_from_db(); b.refresh_from_db(); c.refresh_from_db()
+        self.assertEqual((a.codigo, b.codigo, c.codigo), (27, None, None))
+        # o código manda na hora de ligar o histórico do Domínio
+        from . import historico
+        itens = historico.casar([{"codigo": 27, "nome": "ASSATOSHI TAMINATO"}])
+        self.assertEqual(itens[0]["cliente"], a)
 
     def test_pdf_desmarcado_nao_entra(self):
         from . import historico

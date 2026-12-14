@@ -292,6 +292,17 @@ def _extras(cliente, dados):
             pf.save(update_fields=["data_inicio_atividade"])
 
 
+def _codigo(cliente, dados):
+    """Grava o código do Domínio se o cliente ainda não tem e o número está livre."""
+    cod = so_digitos(dados.get("codigo_origem", ""))
+    if not cod or cliente.codigo or int(cod) > 2_000_000_000 \
+            or Cliente.objects.filter(codigo=int(cod)).exclude(pk=cliente.pk).exists():
+        return False
+    cliente.codigo = int(cod)
+    cliente.save(update_fields=["codigo"])
+    return True
+
+
 def _cortar(campo, valor):
     limite = Cliente._meta.get_field(campo).max_length
     return valor[:limite] if limite else valor
@@ -310,6 +321,7 @@ def importar(linhas, responsavel=None):
             # o "Contador" da ficha do Domínio vale mais que o responsável padrão escolhido na tela
             dono = _usuario_por_nome(d.get("contador", "")) or responsavel
             cli = Cliente.objects.create(documento=d["documento"], responsavel=dono, **campos)
+            _codigo(cli, d)
             item["regime_aplicado"] = cli.regime not in ("OUTRO",)
             _extras(cli, d)
             criados += 1
@@ -326,5 +338,7 @@ def importar(linhas, responsavel=None):
             if mudou:
                 cli.save()
                 atualizados += 1
+            if _codigo(cli, d):
+                atualizados += 0 if mudou else 1
             _extras(cli, d)
     return criados, atualizados

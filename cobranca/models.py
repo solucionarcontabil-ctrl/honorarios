@@ -173,6 +173,10 @@ class Cliente(models.Model):
         ("OUTRO", "Outro"),
     ]
 
+    codigo = models.PositiveIntegerField(
+        "código", null=True, blank=True, unique=True,
+        help_text="Mesmo número do cliente no Domínio.",
+    )
     nome = models.CharField("razão social / nome", max_length=150)
     nome_fantasia = models.CharField(max_length=150, blank=True)
     documento = models.CharField("CNPJ/CPF", max_length=18, unique=True)
@@ -217,6 +221,10 @@ class Cliente(models.Model):
 
     def __str__(self):
         return self.nome_fantasia or self.nome
+
+    @property
+    def codigo_e_nome(self):
+        return f"{self.codigo} · {self}" if self.codigo else str(self)
 
     def clean(self):
         validar_documento(self.documento)
