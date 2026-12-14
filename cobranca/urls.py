@@ -25,5 +25,7 @@ urlpatterns = [
     path("inadimplencia/", views.inadimplencia, name="inadimplencia"),
     path("reajustes/", views.reajustes, name="reajustes"),
     path("configuracoes/", views.configuracao, name="configuracao"),
+    path("configuracoes/contas/", views.contas_recebimento, name="contas_recebimento"),
+    path("configuracoes/contas/<int:pk>/", views.contas_recebimento, name="conta_recebimento"),
     path("webhooks/asaas/", views.webhook_asaas, name="webhook_asaas"),
 ]

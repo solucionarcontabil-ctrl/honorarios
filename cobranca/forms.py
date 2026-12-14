@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from .models import Cliente, Cobranca, Configuracao, Contrato
+from .models import Cliente, Cobranca, Configuracao, ContaRecebimento, Contrato
 
 
 class BootstrapMixin:
@@ -33,7 +33,7 @@ class ClienteForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Cliente
         fields = [
-            "nome", "nome_fantasia", "documento", "regime", "responsavel",
+            "nome", "nome_fantasia", "documento", "regime", "responsavel", "conta_recebimento",
             "tem_funcionarios", "inscricao_estadual", "inscricao_municipal",
             "contato", "email", "whatsapp",
             "cep", "endereco", "numero", "bairro", "cidade", "uf",
@@ -46,6 +46,13 @@ class ClienteForm(BootstrapMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["responsavel"].queryset = equipe()
         self.fields["responsavel"].label_from_instance = lambda u: u.get_full_name() or u.username
+        self.fields["conta_recebimento"].queryset = ContaRecebimento.objects.filter(ativa=True)
+        self.fields["conta_recebimento"].empty_label = "Conta do responsável"
+
+    def save(self, commit=True):
+        if {"conta_recebimento", "responsavel"} & set(self.changed_data):
+            self.instance.asaas_id = ""  # outra conta do Asaas: o cadastro do cliente lá é outro
+        return super().save(commit)
 
 
 class ContratoForm(BootstrapMixin, forms.ModelForm):
@@ -85,10 +92,34 @@ class BaixaForm(BootstrapMixin, forms.Form):
     observacao = forms.CharField(label="observação", required=False)
 
 
+class ContaRecebimentoForm(BootstrapMixin, forms.ModelForm):
+    documento = forms.CharField(label="CPF/CNPJ do titular", max_length=18, required=False)
+
+    class Meta:
+        model = ContaRecebimento
+        fields = ["nome", "responsavel", "nome_titular", "titular", "documento", "chave_pix", "cidade",
+                  "dados_bancarios", "asaas_variavel", "padrao", "ativa"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["responsavel"].queryset = equipe()
+        self.fields["responsavel"].label_from_instance = lambda u: u.get_full_name() or u.username
+
+    def clean_documento(self):
+        from .validators import cnpj_valido, cpf_valido, so_digitos
+        d = so_digitos(self.cleaned_data["documento"])
+        if d and not ((len(d) == 11 and cpf_valido(d)) or (len(d) == 14 and cnpj_valido(d))):
+            raise forms.ValidationError("CPF ou CNPJ inválido.")
+        return d
+
+    def clean_asaas_variavel(self):
+        return self.cleaned_data["asaas_variavel"].strip().upper()
+
+
 class ConfiguracaoForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Configuracao
-        fields = "__all__"
+        exclude = ["chave_pix", "nome_recebedor_pix"]  # agora ficam em Contas de recebimento
         widgets = {
             "mensagem_cobranca": forms.Textarea(attrs={"rows": 6}),
             "mensagem_atraso": forms.Textarea(attrs={"rows": 6}),

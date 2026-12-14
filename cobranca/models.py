@@ -98,6 +98,69 @@ class Configuracao(models.Model):
         return dias
 
 
+class ContaRecebimento(models.Model):
+    """Conta onde os honorários são recebidos. Cada sócio pode ter a sua (clientes próprios)."""
+
+    nome = models.CharField("nome da conta", max_length=60, help_text="Ex.: William, Washington.")
+    responsavel = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="contas_recebimento",
+        verbose_name="dono da conta",
+        help_text="Os clientes deste responsável recebem nesta conta (a não ser que o cliente indique outra).",
+    )
+    nome_titular = models.CharField("nome completo do titular", max_length=120,
+                                    help_text="Pessoa ou empresa dona da conta. Aparece no recibo.")
+    titular = models.CharField("nome no PIX", max_length=25, blank=True,
+                               help_text="Até 25 letras, sem acento. Vazio = tirado do nome completo.")
+    documento = models.CharField("CPF/CNPJ do titular", max_length=18, blank=True,
+                                 help_text="Aparece no recibo.")
+    chave_pix = models.CharField("chave PIX", max_length=77, blank=True)
+    cidade = models.CharField("cidade (PIX e recibo)", max_length=60, default="SAO PAULO")
+    dados_bancarios = models.CharField("banco / agência / conta", max_length=150, blank=True,
+                                       help_text="Para quem paga por TED/depósito. Vai na mensagem de cobrança.")
+    asaas_variavel = models.CharField(
+        "Asaas desta conta", max_length=40, blank=True,
+        help_text="Nome da variável com a chave do Asaas no servidor (ex.: ASAAS_API_KEY ou ASAAS_API_KEY_WASHINGTON). "
+                  "Vazio = esta conta não usa Asaas. A chave em si nunca é digitada aqui.",
+    )
+    padrao = models.BooleanField("conta padrão", default=False,
+                                 help_text="Usada para clientes sem responsável com conta própria.")
+    ativa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "conta de recebimento"
+        verbose_name_plural = "contas de recebimento"
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        import re
+        if self.asaas_variavel and not re.fullmatch(r"ASAAS_API_KEY[A-Z0-9_]*", self.asaas_variavel):
+            raise ValidationError({"asaas_variavel": "Use um nome que comece com ASAAS_API_KEY (ex.: ASAAS_API_KEY_WASHINGTON)."})
+
+    def save(self, *args, **kwargs):
+        from unicodedata import normalize
+        self.titular = normalize("NFKD", self.titular or self.nome_titular).encode("ascii", "ignore").decode().upper()[:25].strip()
+        self.documento = so_digitos(self.documento)
+        super().save(*args, **kwargs)
+        if self.padrao:
+            ContaRecebimento.objects.exclude(pk=self.pk).filter(padrao=True).update(padrao=False)
+
+    @property
+    def pix_ok(self):
+        return bool(self.chave_pix and self.titular)
+
+    @property
+    def documento_formatado(self):
+        d = self.documento
+        if len(d) == 14:
+            return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+        if len(d) == 11:
+            return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+        return d
+
+
 class Cliente(models.Model):
     PF, PJ = "PF", "PJ"
     REGIMES = [
@@ -117,6 +180,11 @@ class Cliente(models.Model):
     responsavel = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="clientes", verbose_name="responsável no escritório",
+    )
+
+    conta_recebimento = models.ForeignKey(
+        ContaRecebimento, on_delete=models.SET_NULL, null=True, blank=True, related_name="clientes",
+        verbose_name="recebe na conta", help_text="Vazio = conta do responsável.",
     )
 
     tem_funcionarios = models.BooleanField(
@@ -157,6 +225,17 @@ class Cliente(models.Model):
         self.documento = so_digitos(self.documento)
         self.uf = self.uf.upper()
         super().save(*args, **kwargs)
+
+    def conta_de_recebimento(self):
+        """Conta indicada no cliente; senão a do responsável; senão a conta padrão."""
+        if self.conta_recebimento_id and self.conta_recebimento.ativa:
+            return self.conta_recebimento
+        contas = ContaRecebimento.objects.filter(ativa=True)
+        if self.responsavel_id:
+            c = contas.filter(responsavel_id=self.responsavel_id).first()
+            if c:
+                return c
+        return contas.filter(padrao=True).first()
 
     @property
     def responsavel_nome(self):
@@ -314,6 +393,10 @@ class Cobranca(models.Model):
     link_fatura = models.URLField(max_length=300, blank=True)
     link_boleto = models.URLField(max_length=300, blank=True)
     pix_copia_cola = models.TextField(blank=True)
+    conta_recebimento = models.ForeignKey(
+        ContaRecebimento, on_delete=models.PROTECT, null=True, blank=True, related_name="cobrancas",
+        verbose_name="conta de recebimento",
+    )
 
     observacoes = models.TextField("observações", blank=True)
     criado_por = models.ForeignKey(
@@ -338,6 +421,13 @@ class Cobranca(models.Model):
 
     def __str__(self):
         return f"{self.cliente} — {self.competencia:%m/%Y} — R$ {self.valor}"
+
+    def save(self, *args, **kwargs):
+        if not self.conta_recebimento_id and self.cliente_id:
+            self.conta_recebimento = self.cliente.conta_de_recebimento()
+            if kwargs.get("update_fields") is not None and self.conta_recebimento_id:
+                kwargs["update_fields"] = list(kwargs["update_fields"]) + ["conta_recebimento"]
+        super().save(*args, **kwargs)
 
     # ---- situação ----
     @property

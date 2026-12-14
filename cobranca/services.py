@@ -167,12 +167,26 @@ class _Seguro(dict):
         return "{" + chave + "}"
 
 
+def dados_pix(cobranca, config=None):
+    """(chave, titular, cidade) da conta onde a cobrança é recebida; None se não houver PIX cadastrado."""
+    conta = cobranca.conta_recebimento
+    if conta is not None:
+        return (conta.chave_pix, conta.titular, conta.cidade) if conta.pix_ok else None
+    config = config or Configuracao.atual()
+    if config.chave_pix and config.nome_recebedor_pix:
+        return config.chave_pix, config.nome_recebedor_pix, config.cidade
+    return None
+
+
 def montar_mensagem(cobranca, config=None):
     config = config or Configuracao.atual()
     modelo = config.mensagem_atraso if cobranca.vencida else config.mensagem_cobranca
     link = cobranca.link_pagamento
     if not link and cobranca.pix_copia_cola:
         link = f"PIX copia e cola:\n{cobranca.pix_copia_cola}"
+    conta = cobranca.conta_recebimento
+    if conta and conta.dados_bancarios:
+        link = ((link + "\n") if link else "") + f"Depósito/TED: {conta.dados_bancarios} — {conta.titular}"
     dados = _Seguro(
         cliente=cobranca.cliente.contato or str(cobranca.cliente),
         competencia=competencia_texto(cobranca.competencia),

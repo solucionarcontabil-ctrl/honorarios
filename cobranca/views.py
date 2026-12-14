@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 
 from . import asaas, pix, services
 from .forms import BaixaForm, ClienteForm, CobrancaAvulsaForm, ConfiguracaoForm, ContratoForm
-from .models import Cliente, Cobranca, Configuracao, Contrato, HistoricoReajuste
+from .models import Cliente, Cobranca, Configuracao, ContaRecebimento, Contrato, HistoricoReajuste
 
 log = logging.getLogger(__name__)
 
@@ -201,7 +201,7 @@ def contrato_form(request, cliente_id=None, pk=None):
 
 # ---------------------------------------------------------------- cobranças
 def _filtrar_cobrancas(request):
-    qs = Cobranca.objects.select_related("cliente", "cliente__responsavel")
+    qs = Cobranca.objects.select_related("cliente", "cliente__responsavel", "conta_recebimento")
     hoje = timezone.localdate()
     situacao = request.GET.get("situacao", "abertas")
     if situacao == "abertas":
@@ -224,6 +224,8 @@ def _filtrar_cobrancas(request):
         qs = qs.filter(cliente_id=request.GET["cliente"])
     if request.GET.get("responsavel"):
         qs = qs.filter(cliente__responsavel_id=request.GET["responsavel"])
+    if request.GET.get("conta", "").isdigit():
+        qs = qs.filter(conta_recebimento_id=request.GET["conta"])
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(cliente__nome__icontains=q) | Q(cliente__nome_fantasia__icontains=q) | Q(descricao__icontains=q))
@@ -242,6 +244,7 @@ def cobrancas_lista(request):
         "qtd": qs.count(),
         "situacao": situacao,
         "usuarios": equipe(),
+        "contas": ContaRecebimento.objects.filter(ativa=True),
         "filtros": request.GET,
         "query": request.GET.urlencode(),
     })
@@ -253,7 +256,7 @@ def _exportar_csv(qs):
     resp.write("﻿")  # Excel reconhece acentos
     w = csv.writer(resp, delimiter=";")
     w.writerow(["Cliente", "CNPJ/CPF", "Competência", "Descrição", "Vencimento", "Valor", "Situação",
-                "Pagamento", "Valor pago", "Forma"])
+                "Pagamento", "Valor pago", "Forma", "Conta de recebimento"])
     for c in qs:
         w.writerow([
             c.cliente.nome, c.cliente.documento_formatado, c.competencia.strftime("%m/%Y"), c.descricao,
@@ -261,6 +264,7 @@ def _exportar_csv(qs):
             c.data_pagamento.strftime("%d/%m/%Y") if c.data_pagamento else "",
             str(c.valor_pago).replace(".", ",") if c.valor_pago is not None else "",
             c.get_forma_recebimento_display(),
+            c.conta_recebimento.nome if c.conta_recebimento else "",
         ])
     return resp
 
@@ -281,8 +285,8 @@ def cobranca_detalhe(request, pk):
             "data_pagamento": timezone.localdate(),
         }),
         "encargos": c.encargos(config=config),
-        "asaas_ok": asaas.configurado(),
-        "pix_proprio_ok": bool(config.chave_pix and config.nome_recebedor_pix),
+        "asaas_ok": asaas.configurado(c.conta_recebimento) if c.conta_recebimento else asaas.configurado(),
+        "pix_proprio_ok": bool(services.dados_pix(c, config)),
     })
 
 
@@ -328,7 +332,7 @@ def cobranca_acao(request, pk, acao):
     config = Configuracao.atual()
     try:
         if acao == "cancelar" and c.status == Cobranca.ABERTA:
-            if c.gateway_id and asaas.configurado():
+            if c.gateway_id and asaas.chave(c.conta_recebimento):
                 asaas.cancelar(c)
             c.status = Cobranca.CANCELADA
             c.observacoes = (c.observacoes + f"\nCancelada por {request.user} em {timezone.localdate():%d/%m/%Y}").strip()
@@ -346,11 +350,12 @@ def cobranca_acao(request, pk, acao):
             asaas.emitir(c)
             messages.success(request, "Boleto/PIX emitido no Asaas.")
         elif acao == "pix":
-            if not (config.chave_pix and config.nome_recebedor_pix):
-                messages.error(request, "Cadastre a chave PIX e o nome do recebedor em Configurações.")
+            dados = services.dados_pix(c, config)
+            if not dados:
+                messages.error(request, "Cadastre a chave PIX da conta de recebimento (Configurações → Contas de recebimento).")
             else:
                 c.pix_copia_cola = pix.gerar_payload(
-                    config.chave_pix, config.nome_recebedor_pix, config.cidade,
+                    *dados,
                     valor=c.valor_atualizado(config=config) if c.vencida else c.valor,
                     txid=f"HON{c.pk}", descricao=f"Honorario {c.competencia:%m/%Y}",
                 )
@@ -502,6 +507,27 @@ def configuracao(request):
             "asaas": "configurado (" + settings.ASAAS_AMBIENTE + ")" if asaas.configurado() else "não configurado",
             "webhook": request.build_absolute_uri("/webhooks/asaas/"),
         },
+    })
+
+
+@login_required
+def contas_recebimento(request, pk=None):
+    from .forms import ContaRecebimentoForm
+    from .models import ContaRecebimento
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Somente administradores.")
+    conta = get_object_or_404(ContaRecebimento, pk=pk) if pk else None
+    form = ContaRecebimentoForm(request.POST or None, instance=conta)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Conta de recebimento salva.")
+        return redirect("contas_recebimento")
+    contas = ContaRecebimento.objects.select_related("responsavel").annotate(
+        n_clientes=Count("clientes", filter=Q(clientes__ativo=True), distinct=True))
+    sem_conta = [c for c in Cliente.objects.filter(ativo=True).select_related("responsavel", "conta_recebimento")
+                 if not c.conta_de_recebimento()]
+    return render(request, "cobranca/contas_recebimento.html", {
+        "form": form, "conta": conta, "contas": [(c, asaas.configurado(c)) for c in contas], "sem_conta": sem_conta,
     })
 
 

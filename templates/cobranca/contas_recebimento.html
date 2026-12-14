@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Contas de recebimento{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h4 class="mb-0">Contas de recebimento</h4>
+  <p>Cada sócio recebe os honorários dos próprios clientes na própria conta. O cliente usa a conta do responsável dele,
+  a não ser que no cadastro do cliente esteja indicada outra.</p></div>
+  {% if conta %}<a href="{% url 'contas_recebimento' %}" class="btn btn-outline-secondary">Nova conta</a>{% endif %}</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+      <thead><tr><th>Conta</th><th>Dono</th><th>PIX</th><th>Asaas</th><th class="text-end">Clientes</th><th></th></tr></thead>
+      <tbody>
+      {% for c, asaas_ok in contas %}
+        <tr class="{% if not c.ativa %}text-muted{% endif %}">
+          <td><b>{{ c.nome }}</b>{% if c.padrao %} <span class="badge bg-secondary">padrão</span>{% endif %}{% if not c.ativa %} <span class="badge bg-light text-dark">inativa</span>{% endif %}
+            <div class="small text-muted">{{ c.nome_titular }}{% if c.documento %} · {{ c.documento_formatado }}{% endif %}</div></td>
+          <td class="small">{% if c.responsavel %}{{ c.responsavel.get_full_name|default:c.responsavel.username }}{% else %}—{% endif %}</td>
+          <td>{% if c.pix_ok %}<i class="bi bi-check-circle text-success"></i>{% else %}<span class="small text-danger">sem chave</span>{% endif %}</td>
+          <td class="small">{% if asaas_ok %}<i class="bi bi-check-circle text-success"></i>{% elif c.asaas_variavel %}<span class="text-warning">chave não instalada</span>{% else %}não usa{% endif %}</td>
+          <td class="text-end">{{ c.n_clientes }}</td>
+          <td><a href="{% url 'conta_recebimento' c.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a></td></tr>
+      {% empty %}<tr><td colspan="6" class="text-muted p-3">Nenhuma conta cadastrada ainda. Cadastre a sua e a do seu sócio ao lado.</td></tr>
+      {% endfor %}
+      </tbody></table></div></div>
+    {% if sem_conta %}
+    <div class="alert alert-warning mt-3 small"><b>{{ sem_conta|length }} cliente(s) sem conta de recebimento</b>
+      (o responsável não tem conta e não há conta padrão): {% for c in sem_conta|slice:":15" %}<a href="{% url 'cliente_editar' c.pk %}">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if sem_conta|length > 15 %}…{% endif %}</div>
+    {% endif %}
+    <div class="small text-muted mt-3">
+      <b>Asaas com duas contas:</b> cada sócio cria a própria conta no Asaas. As chaves ficam só no servidor, no arquivo de configuração
+      (ex.: <code>ASAAS_API_KEY</code> para uma e <code>ASAAS_API_KEY_WASHINGTON</code> para a outra); aqui você só informa o nome.
+      Cadastre o mesmo endereço de webhook e o mesmo token nas duas contas do Asaas.
+    </div>
+  </div>
+  <div class="col-lg-5"><div class="card"><div class="card-header"><strong>{% if conta %}Editar {{ conta }}{% else %}Nova conta{% endif %}</strong></div>
+    <div class="card-body"><form method="post">{% csrf_token %}
+      {% for f in form %}
+        {% if f.field.widget.input_type == "checkbox" %}<div class="form-check mb-2">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}</div>
+        {% else %}<div class="mb-2"><label class="form-label small fw-semibold" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}</div>{% endif %}
+        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      {% endfor %}
+      {% for e in form.non_field_errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      <button class="btn btn-primary mt-2"><i class="bi bi-check2"></i> Salvar</button>
+    </form></div></div></div>
+</div>
+{% endblock %}

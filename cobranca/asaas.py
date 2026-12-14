@@ -4,6 +4,7 @@ Documentação: https://docs.asaas.com
 Funciona em sandbox (testes) ou produção, conforme ASAAS_AMBIENTE.
 """
 import logging
+import os
 
 import requests
 from django.conf import settings
@@ -23,16 +24,33 @@ class AsaasErro(Exception):
     pass
 
 
-def configurado():
-    return bool(settings.ASAAS_API_KEY)
+def chave(conta=None):
+    """Chave do Asaas da conta de recebimento (lida do servidor; nunca fica no banco)."""
+    if conta is None:
+        return settings.ASAAS_API_KEY
+    if not conta.asaas_variavel or not conta.asaas_variavel.startswith("ASAAS_API_KEY"):
+        return ""
+    if conta.asaas_variavel == "ASAAS_API_KEY":
+        return settings.ASAAS_API_KEY
+    return os.environ.get(conta.asaas_variavel, "")
 
 
-def _req(metodo, caminho, **kwargs):
-    if not configurado():
-        raise AsaasErro("Asaas não configurado (ASAAS_API_KEY vazio).")
+def configurado(conta=None):
+    """Sem conta: há algum Asaas configurado. Com conta: aquela conta usa Asaas."""
+    if conta is not None:
+        return bool(chave(conta))
+    from .models import ContaRecebimento
+    return bool(settings.ASAAS_API_KEY) or any(chave(c) for c in ContaRecebimento.objects.filter(ativa=True))
+
+
+def _req(metodo, caminho, conta=None, **kwargs):
+    token = chave(conta)
+    if not token:
+        nome = f" da conta {conta}" if conta else ""
+        raise AsaasErro(f"Asaas não configurado{nome}.")
     url = URLS.get(settings.ASAAS_AMBIENTE, URLS["sandbox"]) + caminho
     headers = {
-        "access_token": settings.ASAAS_API_KEY,
+        "access_token": token,
         "Content-Type": "application/json",
         "User-Agent": "honorarios-escritorio",
     }
@@ -49,10 +67,10 @@ def _req(metodo, caminho, **kwargs):
     return r.json() if r.content else {}
 
 
-def garantir_cliente(cliente):
+def garantir_cliente(cliente, conta=None):
     if cliente.asaas_id:
         return cliente.asaas_id
-    existentes = _req("GET", "/customers", params={"cpfCnpj": cliente.documento}).get("data", [])
+    existentes = _req("GET", "/customers", conta, params={"cpfCnpj": cliente.documento}).get("data", [])
     if existentes:
         cliente.asaas_id = existentes[0]["id"]
     else:
@@ -68,7 +86,7 @@ def garantir_cliente(cliente):
             "externalReference": str(cliente.pk),
             "notificationDisabled": True,  # quem avisa o cliente é o escritório
         }
-        cliente.asaas_id = _req("POST", "/customers", json={k: v for k, v in dados.items() if v})["id"]
+        cliente.asaas_id = _req("POST", "/customers", conta, json={k: v for k, v in dados.items() if v})["id"]
     cliente.save(update_fields=["asaas_id"])
     return cliente.asaas_id
 
@@ -80,12 +98,15 @@ def emitir(cobranca):
     if cobranca.status != Cobranca.ABERTA:
         raise AsaasErro("Só é possível emitir cobranças em aberto.")
     config = Configuracao.atual()
+    conta = cobranca.conta_recebimento
+    if conta is not None and not configurado(conta):
+        raise AsaasErro(f"A conta {conta} não usa Asaas. Gere o PIX da própria conta.")
     forma = cobranca.contrato.forma_pagamento if cobranca.contrato else "UNDEFINED"
     if forma == "MANUAL":
         forma = "UNDEFINED"
     vencimento = max(cobranca.vencimento, timezone.localdate())
     dados = {
-        "customer": garantir_cliente(cobranca.cliente),
+        "customer": garantir_cliente(cobranca.cliente, conta),
         "billingType": forma,
         "value": float(cobranca.valor),
         "dueDate": vencimento.isoformat(),
@@ -94,13 +115,13 @@ def emitir(cobranca):
         "fine": {"value": float(config.multa_percentual)},
         "interest": {"value": float(config.juros_mensal_percentual)},
     }
-    resp = _req("POST", "/payments", json=dados)
+    resp = _req("POST", "/payments", conta, json=dados)
     cobranca.gateway_id = resp["id"]
     cobranca.link_fatura = resp.get("invoiceUrl") or ""
     cobranca.link_boleto = resp.get("bankSlipUrl") or ""
     if forma in ("PIX", "UNDEFINED"):
         try:
-            cobranca.pix_copia_cola = _req("GET", f"/payments/{resp['id']}/pixQrCode").get("payload", "")
+            cobranca.pix_copia_cola = _req("GET", f"/payments/{resp['id']}/pixQrCode", conta).get("payload", "")
         except AsaasErro as e:
             log.warning("PIX não gerado para %s: %s", cobranca.pk, e)
     cobranca.save()
@@ -109,7 +130,7 @@ def emitir(cobranca):
 
 def cancelar(cobranca):
     if cobranca.gateway_id:
-        _req("DELETE", f"/payments/{cobranca.gateway_id}")
+        _req("DELETE", f"/payments/{cobranca.gateway_id}", cobranca.conta_recebimento)
 
 
 EVENTOS_PAGO = {"PAYMENT_RECEIVED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED_IN_CASH"}

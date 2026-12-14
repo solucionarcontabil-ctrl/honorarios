@@ -17,7 +17,9 @@
 </ul>
 <form class="row g-2 mb-3">
   <input type="hidden" name="situacao" value="{{ situacao }}">
-  <div class="col-md-3"><input name="q" value="{{ filtros.q }}" class="form-control form-control-sm" placeholder="Cliente ou descrição"></div>
+  <div class="col-md-2"><input name="q" value="{{ filtros.q }}" class="form-control form-control-sm" placeholder="Cliente ou descrição"></div>
+  {% if contas %}<div class="col-md-1"><select name="conta" class="form-select form-select-sm" title="Conta de recebimento"><option value="">Conta</option>
+    {% for ct in contas %}<option value="{{ ct.pk }}" {% if filtros.conta == ct.pk|stringformat:'s' %}selected{% endif %}>{{ ct.nome }}</option>{% endfor %}</select></div>{% endif %}
   <div class="col-md-2"><input type="month" name="competencia" value="{{ filtros.competencia }}" class="form-control form-control-sm" title="Competência"></div>
   <div class="col-md-2"><input type="date" name="de" value="{{ filtros.de }}" class="form-control form-control-sm" title="Vencimento de"></div>
   <div class="col-md-2"><input type="date" name="ate" value="{{ filtros.ate }}" class="form-control form-control-sm" title="Vencimento até"></div>
@@ -33,7 +35,7 @@
   <tbody>{% for c in cobrancas %}
     <tr>
       <td>{% if c.status == 'ABERTA' and not c.gateway_id %}<input type="checkbox" name="ids" value="{{ c.pk }}" class="form-check-input sel">{% endif %}</td>
-      <td><a href="{% url 'cobranca_detalhe' c.pk %}" class="fw-semibold text-decoration-none">{{ c.cliente }}</a></td>
+      <td><a href="{% url 'cobranca_detalhe' c.pk %}" class="fw-semibold text-decoration-none">{{ c.cliente }}</a>{% if contas|length > 1 and c.conta_recebimento %} <span class="badge bg-light text-dark border" title="Conta de recebimento">{{ c.conta_recebimento.nome }}</span>{% endif %}</td>
       <td>{{ c.competencia|mesano }}</td><td class="small">{{ c.descricao }}</td>
       <td>{{ c.vencimento|date:"d/m/Y" }}{% if c.vencida %} <small class="text-danger">({{ c.dias_atraso }}d)</small>{% endif %}</td>
       <td class="text-end">{{ c.valor|brl }}</td>

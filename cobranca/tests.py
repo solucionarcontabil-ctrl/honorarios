@@ -312,3 +312,86 @@ class EmpresaAtivaTest(TestCase):
 
     def test_integracoes(self):
         self.assertContains(self.client.get("/integracoes/"), "Integra Contador")
+
+
+class ContasRecebimentoTest(TestCase):
+    def setUp(self):
+        from .models import ContaRecebimento
+        U = get_user_model()
+        self.william = U.objects.create_user("william", password="x", first_name="William", is_staff=True)
+        self.washington = U.objects.create_user("washington", password="x", first_name="Washington")
+        self.cw = ContaRecebimento.objects.create(nome="William", responsavel=self.william, nome_titular="William França",
+                                                  chave_pix="william@exemplo.com", dados_bancarios="Banco 1 ag 1 cc 1")
+        self.cp = ContaRecebimento.objects.create(nome="Washington", responsavel=self.washington,
+                                                  nome_titular="Washington Luiz", chave_pix="52998224725",
+                                                  documento="529.982.247-25", asaas_variavel="ASAAS_API_KEY_WASHINGTON")
+        self.c1 = Cliente.objects.create(nome="Do William", documento="11222333000181", responsavel=self.william)
+        self.c2 = Cliente.objects.create(nome="Do Washington", documento="11444777000161", responsavel=self.washington)
+
+    def cobranca(self, cliente):
+        return Cobranca.objects.create(cliente=cliente, competencia=date(2026, 11, 1), descricao="Honorário",
+                                       valor=Decimal("500"), vencimento=date(2026, 12, 10))
+
+    def test_conta_vem_do_responsavel_ou_do_cliente(self):
+        self.assertEqual(self.cobranca(self.c1).conta_recebimento, self.cw)
+        self.assertEqual(self.cobranca(self.c2).conta_recebimento, self.cp)
+        self.c2.conta_recebimento = self.cw
+        self.c2.save()
+        self.assertEqual(self.cobranca(self.c2).conta_recebimento, self.cw)
+        self.assertEqual(self.cp.titular, "WASHINGTON LUIZ")
+        self.assertEqual(self.cw.titular, "WILLIAM FRANCA")
+
+    def test_pix_sai_na_conta_certa(self):
+        self.client.force_login(self.william)
+        c = self.cobranca(self.c2)
+        self.client.post(f"/cobrancas/{c.pk}/pix/")
+        c.refresh_from_db()
+        self.assertIn("52998224725", c.pix_copia_cola)
+        self.assertIn("WASHINGTON LUIZ", c.pix_copia_cola)
+        self.assertNotIn("william@exemplo.com", c.pix_copia_cola)
+
+    def test_mensagem_traz_dados_bancarios(self):
+        self.assertIn("Banco 1 ag 1 cc 1", services.montar_mensagem(self.cobranca(self.c1)))
+
+    def test_recibo_no_nome_do_titular(self):
+        self.client.force_login(self.william)
+        c = self.cobranca(self.c2)
+        c.registrar_pagamento(date(2026, 12, 5), Decimal("500"), "PIX")
+        r = self.client.get(f"/cobrancas/{c.pk}/recibo/")
+        self.assertContains(r, "Washington Luiz")
+        self.assertContains(r, "529.982.247-25")
+
+    def test_asaas_usa_a_chave_da_conta(self):
+        with mock.patch.dict("os.environ", {"ASAAS_API_KEY_WASHINGTON": "chave-teste"}), \
+                override_settings(ASAAS_API_KEY=""):
+            self.assertTrue(asaas.configurado(self.cp))
+            self.assertFalse(asaas.configurado(self.cw))
+            with self.assertRaises(asaas.AsaasErro):
+                asaas.emitir(self.cobranca(self.c1))
+            with mock.patch("cobranca.asaas.requests.request") as req:
+                req.return_value.status_code = 200
+                req.return_value.content = b"1"
+                req.return_value.json.return_value = {"id": "pay_1", "data": [{"id": "cus_1"}], "payload": "x"}
+                asaas.emitir(self.cobranca(self.c2))
+                self.assertTrue(all(ch.kwargs["headers"]["access_token"] == "chave-teste" for ch in req.call_args_list))
+
+    def test_variavel_do_asaas_restrita(self):
+        from .models import ContaRecebimento
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            ContaRecebimento(nome="x", nome_titular="x", asaas_variavel="SECRET_KEY").full_clean()
+
+    def test_tela_e_filtro(self):
+        self.client.force_login(self.william)
+        r = self.client.post("/configuracoes/contas/", {"nome": "Escritório", "nome_titular": "Solucionar Contábil",
+                                                         "documento": "11.222.333/0001-81", "cidade": "SANTOS",
+                                                         "padrao": "on", "ativa": "on"})
+        self.assertRedirects(r, "/configuracoes/contas/", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/configuracoes/contas/"), "Solucionar Contábil")
+        self.cobranca(self.c1)
+        self.cobranca(self.c2)
+        r = self.client.get(f"/cobrancas/?situacao=todas&conta={self.cp.pk}")
+        self.assertContains(r, "Do Washington</a>")
+        self.assertNotContains(r, "Do William</a>")
+        self.client.force_login(self.washington)
+        self.assertEqual(self.client.get("/configuracoes/contas/").status_code, 403)

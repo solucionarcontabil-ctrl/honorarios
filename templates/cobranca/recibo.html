@@ -10,6 +10,9 @@
   a importância de <b>{{ c.valor_pago|brl }}</b>, referente a <b>{{ c.descricao }}</b>, competência {{ c.competencia|mesano }}.</p>
   <p>Pagamento efetuado em {{ c.data_pagamento|date:"d/m/Y" }}{% if c.forma_recebimento %} via {{ c.get_forma_recebimento_display }}{% endif %}.</p>
   <p>Para clareza, firmamos o presente.</p>
-  <p style="text-align:right">{{ config.cidade|title }}, {{ c.data_pagamento|date:"d \d\e F \d\e Y" }}.</p>
-  <div class="ass"><div>{{ config.nome_escritorio }}{% if config.cnpj %}<br>CNPJ {{ config.cnpj }}{% endif %}</div></div>
+  {% with conta=c.conta_recebimento %}
+  <p style="text-align:right">{% if conta %}{{ conta.cidade|title }}{% else %}{{ config.cidade|title }}{% endif %}, {{ c.data_pagamento|date:"d \d\e F \d\e Y" }}.</p>
+  {% if conta %}<div class="ass"><div>{{ conta.nome_titular }}{% if conta.documento %}<br>{% if conta.documento|length == 14 %}CNPJ{% else %}CPF{% endif %} {{ conta.documento_formatado }}{% endif %}<br><small>{{ config.nome_escritorio }}</small></div></div>
+  {% else %}<div class="ass"><div>{{ config.nome_escritorio }}{% if config.cnpj %}<br>CNPJ {{ config.cnpj }}{% endif %}</div></div>{% endif %}
+  {% endwith %}
 </div></body></html>

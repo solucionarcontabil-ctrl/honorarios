@@ -146,6 +146,12 @@ Em **⚙ Configurações**, preencha o nome do escritório, a chave PIX, a multa
 
 ---
 
+## Contas de recebimento (cada sócio com os próprios clientes)
+Em **Sistema → Contas de recebimento**, cadastre uma conta para cada sócio: dono, nome completo do titular, CPF/CNPJ,
+chave PIX e dados bancários. Cada cliente recebe na conta do **responsável** dele (ou em outra indicada no cadastro do
+cliente). O PIX, a mensagem de cobrança e o recibo saem no nome do titular certo, e a lista de honorários filtra por conta.
+Se cada sócio tiver o próprio Asaas, a segunda chave vai no `.env` como `ASAAS_API_KEY_<NOME>` e o nome dela é informado na conta.
+
 ## Boleto + PIX com baixa automática (Asaas)
 1. Crie uma conta em asaas.com (há conta de testes "sandbox").
 2. Copie a **chave de API** para `ASAAS_API_KEY` no `.env`. Use `ASAAS_AMBIENTE=producao` quando for valer.

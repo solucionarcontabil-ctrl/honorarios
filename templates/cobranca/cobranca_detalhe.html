@@ -13,6 +13,7 @@
         <tr><th>Competência</th><td>{{ c.competencia|mesano }} ({{ c.get_tipo_display }})</td></tr>
         <tr><th>Vencimento</th><td>{{ c.vencimento|date:"d/m/Y" }}{% if c.vencida %} <span class="text-danger">— {{ c.dias_atraso }} dia{{ c.dias_atraso|pluralize }} de atraso</span>{% endif %}</td></tr>
         <tr><th>Valor</th><td class="fs-5">{{ c.valor|brl }}</td></tr>
+        <tr><th>Recebe na conta</th><td>{% if c.conta_recebimento %}{{ c.conta_recebimento.nome }} <small class="text-muted">({{ c.conta_recebimento.nome_titular }})</small>{% else %}<span class="text-muted">configuração geral</span>{% endif %}</td></tr>
         {% if encargos %}<tr><th>Multa + juros</th><td>{{ encargos|brl }} <small class="text-muted">({{ config.multa_percentual }}% + {{ config.juros_mensal_percentual }}% a.m.)</small></td></tr>
         <tr><th>Valor atualizado</th><td class="fs-5 text-danger">{{ c.valor_atualizado|brl }}</td></tr>{% endif %}
         {% if c.status == 'PAGA' %}<tr><th>Pago em</th><td>{{ c.data_pagamento|date:"d/m/Y" }} — {{ c.valor_pago|brl }} ({{ c.get_forma_recebimento_display|default:"—" }})</td></tr>
@@ -57,7 +58,7 @@
           <div class="d-flex flex-wrap gap-2">
           {% if asaas_ok %}<form method="post" action="{% url 'cobranca_acao' c.pk 'emitir' %}">{% csrf_token %}<button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Emitir boleto + PIX (Asaas)</button></form>
           {% else %}<span class="small text-muted">Asaas não configurado — boleto registrado indisponível.</span>{% endif %}
-          {% if pix_proprio_ok %}<form method="post" action="{% url 'cobranca_acao' c.pk 'pix' %}">{% csrf_token %}<button class="btn btn-outline-success btn-sm"><i class="bi bi-qr-code"></i> Gerar PIX na minha chave</button></form>{% endif %}
+          {% if pix_proprio_ok %}<form method="post" action="{% url 'cobranca_acao' c.pk 'pix' %}">{% csrf_token %}<button class="btn btn-outline-success btn-sm"><i class="bi bi-qr-code"></i> Gerar PIX{% if c.conta_recebimento %} na conta {{ c.conta_recebimento.nome }}{% else %} na chave do escritório{% endif %}</button></form>{% endif %}
           </div>
         {% endif %}
         {% if c.pix_copia_cola %}
