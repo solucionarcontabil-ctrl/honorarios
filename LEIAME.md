@@ -282,3 +282,13 @@ python manage.py dados_exemplo   # clientes fictícios para testar
 python manage.py runserver
 ```
 Testes automáticos: `python manage.py test cobranca`
+
+### Notas da SIEG (só administrador)
+O serviço `sieg` do servidor baixa os XMLs do cofre da SIEG pela API oficial (NF-e, NFC-e, CT-e e NFS-e, com cancelamentos):
+todo dia a partir das 6h ele traz o que chegou desde a última vez, e em **Notas fiscais (XML) → Baixar da SIEG** dá para pedir um
+período inteiro (ex.: o ano todo). A SIEG libera 50 notas a cada 30 segundos (≈ 6 mil por hora); o download roda no servidor e
+repetir um período não duplica nada.
+
+Para ligar: gere a chave em *app.sieg.com → Minha Conta → Integrações API SIEG* (permissão de leitura), coloque no `.env` do
+servidor como `SIEG_API_KEY=...` e rode `docker compose up -d`. A chave fica só no servidor.
+Também dá para rodar na mão: `docker compose exec web python manage.py sieg_sincronizar --desde 2026-01-01`.

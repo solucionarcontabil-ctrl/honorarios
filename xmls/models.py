@@ -10,6 +10,7 @@ class Lote(models.Model):
     """Um envio de arquivos (para saber quem enviou o quê e quando)."""
 
     enviado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    origem = models.CharField(max_length=20, blank=True, help_text="Vazio = enviado na tela; SIEG = baixado do cofre.")
     enviado_em = models.DateTimeField(auto_now_add=True)
     arquivos = models.PositiveIntegerField(default=0)
     novos = models.PositiveIntegerField(default=0)
@@ -105,3 +106,31 @@ class Evento(models.Model):
     class Meta:
         unique_together = [("chave", "tipo", "data")]
         ordering = ["-data"]
+
+
+class SincronizacaoSieg(models.Model):
+    """Um pedido de download do cofre da SIEG (feito na tela ou automático, todo dia)."""
+
+    PENDENTE, RODANDO, OK, ERRO = "PENDENTE", "RODANDO", "OK", "ERRO"
+    SITUACOES = [(PENDENTE, "Na fila"), (RODANDO, "Baixando"), (OK, "Concluída"), (ERRO, "Com erro")]
+
+    criada_em = models.DateTimeField(auto_now_add=True)
+    pedida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    automatica = models.BooleanField(default=False)
+    inicio = models.DateField("de")
+    fim = models.DateField("até")
+    por_upload = models.BooleanField(
+        default=False, help_text="Filtra pela data em que a nota chegou na SIEG (rotina diária), não pela emissão.")
+    situacao = models.CharField(max_length=10, choices=SITUACOES, default=PENDENTE)
+    iniciada_em = models.DateTimeField(null=True, blank=True)
+    terminada_em = models.DateTimeField(null=True, blank=True)
+    andamento = models.CharField(max_length=120, blank=True)
+    requisicoes = models.PositiveIntegerField(default=0)
+    lote = models.ForeignKey(Lote, on_delete=models.SET_NULL, null=True, blank=True)
+    mensagem = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-criada_em"]
+
+    def __str__(self):
+        return f"SIEG {self.inicio:%d/%m/%Y}–{self.fim:%d/%m/%Y} ({self.get_situacao_display()})"

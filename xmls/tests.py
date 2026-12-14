@@ -1,8 +1,11 @@
+import base64
 import io
+import json
 import zipfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -124,3 +127,103 @@ class TelasTest(TestCase):
         x = self.client.get(f"/xml/cliente/{pk}/?competencia=2026-10&baixar=excel")
         self.assertEqual(x["Content-Type"].split(";")[0], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         self.assertEqual(self.client.get(f"/xml/nota/{d.pk}/?baixar=1").content, ler("nfe_saida.xml"))
+
+
+class SiegTest(TestCase):
+    """Integração com o cofre da SIEG, com a API simulada (nenhuma chamada de verdade)."""
+
+    def _zip(self, *nomes):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for n in nomes:
+                z.writestr(n, ler(n))
+        return buf.getvalue()
+
+    def _resp(self, status=200, conteudo=b"", json_=None):
+        r = mock.Mock(status_code=status, content=conteudo, text=conteudo.decode("latin-1") if conteudo else "")
+        r.json = (lambda: json_) if json_ is not None else mock.Mock(side_effect=ValueError)
+        return r
+
+    def test_ler_resposta(self):
+        from . import sieg
+        z = self._zip("nfe_saida.xml")
+        self.assertEqual(sieg.ler_resposta(z), z)  # ZIP cru
+        self.assertEqual(sieg.ler_resposta(base64.b64encode(z)), z)  # ZIP em Base64 (documentação)
+        self.assertEqual(sieg.ler_resposta(json.dumps(base64.b64encode(z).decode()).encode()), z)
+        lista = sieg.ler_resposta(json.dumps([base64.b64encode(ler("nfe_saida.xml")).decode()]).encode())
+        self.assertEqual(zipfile.ZipFile(io.BytesIO(lista)).namelist(), ["sieg-0.xml"])
+        with self.assertRaises(sieg.ErroSieg):
+            sieg.ler_resposta(b'{"IsFailure": true, "ErrorMessage": "Chave invalida"}')
+
+    @mock.patch.dict("os.environ", {"SIEG_API_KEY": "chave-de-teste"})
+    def test_sincronizacao_baixa_pagina_e_importa(self):
+        from . import sieg
+        from .models import Documento, SincronizacaoSieg
+        chamadas = []
+
+        def post(url, json=None, headers=None, timeout=None):
+            chamadas.append((url.rsplit("/", 1)[-1], json, headers))
+            if url.endswith("create-jwt"):
+                return self._resp(json_="jwt-123")
+            if json["TipoXml"] == 1 and json["Skip"] == 0:
+                return self._resp(conteudo=base64.b64encode(self._zip("nfe_saida.xml", "nfe_entrada.xml")))
+            return self._resp(status=404, conteudo=b"Nenhum arquivo XML localizado")
+
+        sinc = SincronizacaoSieg.objects.create(inicio=date(2026, 1, 1), fim=date(2026, 1, 31))
+        with mock.patch("xmls.sieg.requests.post", side_effect=post):
+            sieg.executar(sinc, sieg.Cliente(pausa=0, dormir=lambda s: None))
+        sinc.refresh_from_db()
+        self.assertEqual(sinc.situacao, "OK", sinc.mensagem)
+        self.assertEqual(sinc.lote.origem, "SIEG")
+        self.assertEqual(sinc.lote.novos, 2)
+        self.assertEqual(Documento.objects.count(), 2)
+        jwt, primeira = chamadas[0], chamadas[1]
+        self.assertEqual(jwt[0], "create-jwt")
+        self.assertEqual(jwt[2]["X-API-Key"], "chave-de-teste")
+        self.assertEqual(primeira[2]["Authorization"], "Bearer jwt-123")
+        self.assertEqual(primeira[1], {"TipoXml": 1, "Take": 50, "Skip": 0, "DataEmissaoInicio": "2026-01-01",
+                                       "DataEmissaoFim": "2026-01-31", "BaixarEventos": "true"})
+        self.assertEqual([c[1]["TipoXml"] for c in chamadas[1:]], [1, 4, 2, 3])  # um pedido por tipo; só 1 página
+        # repetir não duplica
+        sinc2 = SincronizacaoSieg.objects.create(inicio=date(2026, 1, 1), fim=date(2026, 1, 31))
+        with mock.patch("xmls.sieg.requests.post", side_effect=post):
+            sieg.executar(sinc2, sieg.Cliente(pausa=0, dormir=lambda s: None))
+        self.assertEqual((Documento.objects.count(), sinc2.lote.repetidos), (2, 2))
+
+    @mock.patch.dict("os.environ", {"SIEG_API_KEY": "chave-recusada"})
+    def test_chave_recusada_vira_erro_legivel(self):
+        from . import sieg
+        from .models import SincronizacaoSieg
+        sinc = SincronizacaoSieg.objects.create(inicio=date(2026, 1, 1), fim=date(2026, 1, 31))
+        with mock.patch("xmls.sieg.requests.post", return_value=self._resp(status=401, conteudo=b"nao autorizado")):
+            sieg.executar(sinc, sieg.Cliente(pausa=0, dormir=lambda s: None))
+        self.assertEqual(sinc.situacao, "ERRO")
+        self.assertIn("recusou a chave", sinc.mensagem)
+
+    def test_periodo_quebrado_por_mes(self):
+        from . import sieg
+        self.assertEqual(list(sieg._meses(date(2026, 1, 15), date(2026, 3, 10))),
+                         [(date(2026, 1, 15), date(2026, 1, 31)), (date(2026, 2, 1), date(2026, 2, 28)),
+                          (date(2026, 3, 1), date(2026, 3, 10))])
+
+    def test_tela_e_comando_agendado(self):
+        from django.core.management import call_command
+
+        from .models import SincronizacaoSieg
+        u = get_user_model().objects.create_superuser("adm", "a@a.com", "senha-muito-forte-1")
+        self.client.force_login(u)
+        with mock.patch.dict("os.environ", {"SIEG_API_KEY": ""}):
+            self.assertContains(self.client.get("/xml/sieg/"), "Falta a chave da SIEG")
+            call_command("sieg_sincronizar", "--agendado")  # sem chave: não faz nada
+        self.assertFalse(SincronizacaoSieg.objects.exists())
+        with mock.patch.dict("os.environ", {"SIEG_API_KEY": "x"}):
+            self.client.post("/xml/sieg/", {"inicio": "2026-01-01", "fim": "2026-02-10"})
+            self.client.post("/xml/sieg/", {"inicio": "2026-03-01", "fim": "2099-01-01"})  # futuro: recusado
+            pedido = SincronizacaoSieg.objects.get()
+            self.assertEqual((pedido.situacao, pedido.pedida_por), ("PENDENTE", u))
+            with mock.patch("xmls.sieg.executar") as executar:
+                call_command("sieg_sincronizar", "--agendado")
+            executar.assert_called_once_with(pedido)
+        comum = get_user_model().objects.create_user("comum", password="senha-muito-forte-2")
+        self.client.force_login(comum)
+        self.assertEqual(self.client.get("/xml/sieg/").status_code, 403)

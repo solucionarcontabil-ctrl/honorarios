@@ -4,7 +4,7 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -193,3 +193,38 @@ def revincular(request):
     n = services.revincular()
     messages.success(request, f"{n} nota(s) vinculada(s) a clientes.")
     return redirect("xml_sem_cliente")
+
+
+# ------------------------------------------------------------------ SIEG
+@login_required
+def sieg(request):
+    from datetime import date as _date
+
+    from . import sieg as api
+    from .models import SincronizacaoSieg
+
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Somente administradores.")
+    hoje = timezone.localdate()
+    if request.method == "POST":
+        try:
+            ini = _date.fromisoformat(request.POST.get("inicio", ""))
+            fim = _date.fromisoformat(request.POST.get("fim", ""))
+        except ValueError:
+            messages.error(request, "Informe as duas datas.")
+            return redirect("xml_sieg")
+        if ini > fim or fim > hoje or ini.year < 2000:
+            messages.error(request, "Período inválido: a data inicial deve vir antes da final, e a final não pode ser futura.")
+        elif SincronizacaoSieg.objects.filter(situacao__in=[SincronizacaoSieg.PENDENTE, SincronizacaoSieg.RODANDO],
+                                              automatica=False, inicio=ini, fim=fim).exists():
+            messages.info(request, "Esse período já está na fila.")
+        else:
+            SincronizacaoSieg.objects.create(inicio=ini, fim=fim, pedida_por=request.user)
+            messages.success(request, "Pedido na fila. O download começa em até 5 minutos e roda sozinho no servidor; "
+                                      "pode fechar esta tela.")
+        return redirect("xml_sieg")
+    sincs = SincronizacaoSieg.objects.select_related("lote", "pedida_por")[:30]
+    return render(request, "xmls/sieg.html", {
+        "configurado": api.configurado(), "sincs": sincs, "hoje": hoje, "inicio_padrao": _date(hoje.year, 1, 1),
+        "em_andamento": any(s.situacao in ("PENDENTE", "RODANDO") for s in sincs),
+    })

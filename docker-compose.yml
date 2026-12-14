@@ -65,6 +65,17 @@ services:
     command: ["sh", "-c", "while true; do if [ \"$$(date +%H)\" = 08 ]; then python manage.py rotina_diaria; sleep 3600; fi; sleep 600; done"]
     depends_on: [web]
 
+  sieg:
+    # baixa os XMLs do cofre da SIEG (pedidos da tela + rotina diária); sem SIEG_API_KEY fica parado
+    build: .
+    restart: always
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://honorarios:${DB_PASSWORD}@db:5432/honorarios
+      TZ: America/Sao_Paulo
+    command: ["sh", "-c", "while true; do python manage.py sieg_sincronizar --agendado; sleep 300; done"]
+    depends_on: [web]
+
 volumes:
   media:
   dbdata:

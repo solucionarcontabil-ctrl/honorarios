@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}SIEG{% endblock %}
+{% block conteudo %}
+{% if em_andamento %}<meta http-equiv="refresh" content="30">{% endif %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0"><i class="bi bi-cloud-download"></i> Notas da SIEG</h4>
+  <a href="{% url 'xml_central' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Central de XMLs</a>
+</div>
+{% if not configurado %}
+<div class="alert alert-warning">
+  <b>Falta a chave da SIEG no servidor.</b> Gere em <i>app.sieg.com → Minha Conta → Integrações API SIEG</i> (permissão de leitura)
+  e coloque no arquivo <code>.env</code> do servidor como <code>SIEG_API_KEY=...</code>. Depois rode
+  <code>docker compose up -d</code>. A chave nunca fica na tela nem no banco.
+</div>
+{% endif %}
+<div class="alert alert-light border small">
+  Todo dia, a partir das 6h, o servidor baixa sozinho as notas que chegaram na SIEG desde a última vez (NF-e, NFC-e, CT-e e NFS-e, com os cancelamentos).
+  Para trazer um período inteiro (ex.: o ano todo), peça abaixo. A SIEG libera 50 notas a cada 30 segundos — cerca de 6 mil notas por hora —,
+  por isso o download roda no servidor e você pode fechar a tela. Repetir um período não duplica nada.
+</div>
+<div class="card shadow-sm mb-3"><div class="card-body">
+<form method="post" class="row g-2 align-items-end">{% csrf_token %}
+  <div class="col-auto"><label class="form-label small fw-semibold">Emitidas de</label><input type="date" name="inicio" value="{{ inicio_padrao|date:'Y-m-d' }}" class="form-control" required></div>
+  <div class="col-auto"><label class="form-label small fw-semibold">até</label><input type="date" name="fim" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="form-control" required></div>
+  <div class="col-auto"><button class="btn btn-primary" {% if not configurado %}disabled{% endif %}><i class="bi bi-cloud-download"></i> Baixar período</button></div>
+</form></div></div>
+<div class="card shadow-sm"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+  <thead class="table-light"><tr><th>Pedido</th><th>Período</th><th>Situação</th><th class="text-end">Novas</th><th class="text-end">Eventos</th><th class="text-end">Repetidas</th><th class="text-end">Sem cliente</th><th class="text-end">Erros</th></tr></thead>
+  <tbody>{% for s in sincs %}<tr>
+    <td class="small">{{ s.criada_em|date:"d/m H:i" }} · {% if s.automatica %}automático{% else %}{{ s.pedida_por.get_full_name|default:s.pedida_por|default:"—" }}{% endif %}</td>
+    <td class="small">{{ s.inicio|date:"d/m/Y" }} a {{ s.fim|date:"d/m/Y" }}{% if s.por_upload %} <span class="text-muted">(chegada na SIEG)</span>{% endif %}</td>
+    <td>{% if s.situacao == 'OK' %}<span class="badge bg-success">Concluída</span>{% elif s.situacao == 'ERRO' %}<span class="badge bg-danger">Com erro</span>{% elif s.situacao == 'RODANDO' %}<span class="badge bg-primary">Baixando</span>{% else %}<span class="badge bg-secondary">Na fila</span>{% endif %}
+      {% if s.situacao == 'RODANDO' %}<br><small class="text-muted">{{ s.andamento }}</small>{% endif %}
+      {% if s.mensagem %}<br><small class="text-danger">{{ s.mensagem }}</small>{% endif %}</td>
+    {% if s.lote %}<td class="text-end"><a href="{% url 'xml_lote' s.lote.pk %}">{{ s.lote.novos }}</a></td><td class="text-end">{{ s.lote.eventos }}</td><td class="text-end">{{ s.lote.repetidos }}</td><td class="text-end">{{ s.lote.sem_cliente }}</td><td class="text-end">{{ s.lote.erros }}</td>
+    {% else %}<td colspan="5" class="text-end text-muted">—</td>{% endif %}
+  </tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-4">Nenhum download ainda.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

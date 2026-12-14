@@ -3,7 +3,8 @@
 {% block conteudo %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <h4 class="mb-0">Central de XMLs <small class="text-muted fs-6">{{ total_docs }} nota(s) guardada(s)</small></h4>
-  {% if qtd_sem_cliente %}<a href="{% url 'xml_sem_cliente' %}" class="btn btn-outline-warning btn-sm"><i class="bi bi-question-circle"></i> {{ qtd_sem_cliente }} nota(s) sem cliente</a>{% endif %}
+  <div class="d-flex gap-2">{% if user.is_staff %}<a href="{% url 'xml_sieg' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-download"></i> Baixar da SIEG</a>{% endif %}
+  {% if qtd_sem_cliente %}<a href="{% url 'xml_sem_cliente' %}" class="btn btn-outline-warning btn-sm"><i class="bi bi-question-circle"></i> {{ qtd_sem_cliente }} nota(s) sem cliente</a>{% endif %}</div>
 </div>
 <div class="card shadow-sm mb-3 border-primary"><div class="card-body">
   <form method="post" enctype="multipart/form-data" id="envio">{% csrf_token %}
@@ -33,7 +34,7 @@
   {% for c in sem_xml|slice:":40" %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if sem_xml|length > 40 %}…{% endif %}</div>{% endif %}
 {% if lotes %}<h6 class="mt-4">Últimos envios</h6>
 <div class="card shadow-sm"><ul class="list-group list-group-flush small">{% for lt in lotes %}
-  <a href="{% url 'xml_lote' lt.pk %}" class="list-group-item list-group-item-action">{{ lt.enviado_em|date:"d/m/Y H:i" }} · {{ lt.enviado_por|default:"—" }} · {{ lt.arquivos }} arquivo(s): <b>{{ lt.novos }} nova(s)</b>, {{ lt.repetidos }} repetida(s){% if lt.erros %}, <span class="text-danger">{{ lt.erros }} erro(s)</span>{% endif %}{% if lt.sem_cliente %}, <span class="text-warning">{{ lt.sem_cliente }} sem cliente</span>{% endif %}</a>
+  <a href="{% url 'xml_lote' lt.pk %}" class="list-group-item list-group-item-action">{{ lt.enviado_em|date:"d/m/Y H:i" }} · {% if lt.origem %}{{ lt.origem }}{% else %}{{ lt.enviado_por|default:"—" }}{% endif %} · {{ lt.arquivos }} arquivo(s): <b>{{ lt.novos }} nova(s)</b>, {{ lt.repetidos }} repetida(s){% if lt.erros %}, <span class="text-danger">{{ lt.erros }} erro(s)</span>{% endif %}{% if lt.sem_cliente %}, <span class="text-warning">{{ lt.sem_cliente }} sem cliente</span>{% endif %}</a>
 {% endfor %}</ul></div>{% endif %}
 {% endblock %}
 {% block scripts %}<script>

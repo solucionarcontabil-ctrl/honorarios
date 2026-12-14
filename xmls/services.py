@@ -86,9 +86,9 @@ def _aplicar_cancelamentos(chaves):
     return n
 
 
-def importar(arquivos, usuario=None):
-    """arquivos = lista de (nome, bytes). Retorna o Lote com o resumo."""
-    lote = Lote.objects.create(enviado_por=usuario)
+def importar(arquivos, usuario=None, lote=None):
+    """arquivos = lista de (nome, bytes). Retorna o Lote com o resumo (soma no lote dado, se houver)."""
+    lote = lote or Lote.objects.create(enviado_por=usuario)
     clientes = _Clientes()
     erros, chaves_novas = [], []
     for nome_env, conteudo_env in arquivos:
@@ -145,7 +145,7 @@ def importar(arquivos, usuario=None):
                 except IntegrityError:
                     lote.repetidos += 1
     _aplicar_cancelamentos(chaves_novas)
-    lote.detalhes_erros = "\n".join(erros[:500])
+    lote.detalhes_erros = "\n".join(([lote.detalhes_erros] if lote.detalhes_erros else []) + erros)[:50000]
     lote.save()
     return lote
 
