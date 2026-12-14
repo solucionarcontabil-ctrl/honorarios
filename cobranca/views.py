@@ -643,16 +643,18 @@ def importar_historico(request):
         historico.casar(dados["clientes"])
         if acao:
             escolhas = {i: {"cliente": request.POST.get(f"cliente_{i}") or None,
-                            "abertos": bool(request.POST.get(f"abertos_{i}"))} for i in range(len(dados["clientes"]))}
+                            "meses": request.POST.get(f"meses_{i}", "aberto"),
+                            "dezembro": bool(request.POST.get(f"dezembro_{i}"))} for i in range(len(dados["clientes"]))}
         else:
-            escolhas = {i: {"cliente": item["cliente"].pk if item["cliente"] else None, "abertos": True}
-                        for i, item in enumerate(dados["clientes"])}
+            escolhas = {i: {"cliente": item["cliente"].pk if item["cliente"] else None, "meses": "aberto",
+                            "dezembro": False} for i, item in enumerate(dados["clientes"])}
         confirmar = acao == "confirmar"
         resumo = historico.importar(dados, escolhas, request.user, simular=not confirmar)
         for linha, item in zip(resumo["linhas"], dados["clientes"]):
             linha["como"] = item["como"] if linha["cliente"] and item["cliente"] and linha["cliente"].pk == item["cliente"].pk else "escolhido"
-            linha["abertos_marcado"] = escolhas[linha["indice"]]["abertos"]
-        ctx.update({"resumo": resumo, "nao_lidas": dados["nao_lidas"], "confirmado": confirmar})
+            linha["meses_escolha"] = escolhas[linha["indice"]]["meses"]
+            linha["dezembro_marcado"] = escolhas[linha["indice"]]["dezembro"]
+        ctx.update({"acoes": historico.ACOES_SEM_RECEBIMENTO, "resumo": resumo, "nao_lidas": dados["nao_lidas"], "confirmado": confirmar})
         if confirmar:
             _historico_tmp(request.session.pop("historico_token", "")).unlink(missing_ok=True)
             messages.success(request, "Histórico de honorários importado.")

@@ -20,36 +20,42 @@
 {% if resumo %}
 <form method="post">{% csrf_token %}
 <div class="card mb-3">
-  <div class="card-header d-flex flex-wrap justify-content-between gap-2">
+  <div class="card-header">
     <strong>{% if confirmado %}Importação concluída{% else %}Prévia — nada foi gravado ainda{% endif %}</strong>
-    <span class="small">Recebido: <b>{{ resumo.totais.recebido|brl }}</b> · Em aberto criado: <b class="text-danger">{{ resumo.totais.em_aberto|brl }}</b>
-      · {{ resumo.totais.pagos|default:0 }} pagos novos · {{ resumo.totais.baixados|default:0 }} baixas em honorários que já existiam
-      · {{ resumo.totais.abertos|default:0 }} em aberto · {{ resumo.totais.contratos|default:0 }} contrato(s) novo(s)</span>
+    <div class="small mt-1">Recebido: <b>{{ resumo.totais.recebido|brl }}</b> · Fica em aberto: <b class="text-danger">{{ resumo.totais.em_aberto|brl }}</b>
+      · {{ resumo.totais.fixos|default:0 }} honorários fixos · {{ resumo.totais.decimo|default:0 }} de 13º · {{ resumo.totais.avulsos|default:0 }} serviços avulsos
+      · {{ resumo.totais.pagos_adiantados|default:0 }} pagos adiantado · {{ resumo.totais.abertos|default:0 }} em aberto
+      · {{ resumo.totais.baixados|default:0 }} baixas em honorários que já existiam · {{ resumo.totais.contratos|default:0 }} contrato(s) novo(s)
+      {% if resumo.totais.existentes %}· <span class="text-muted">{{ resumo.totais.existentes }} já importados antes</span>{% endif %}</div>
   </div>
   <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
-    <thead><tr><th>Domínio</th><th>Cliente no sistema</th><th class="text-end">Pagos</th><th class="text-end">Recebido</th>
-      <th>Meses sem recebimento</th><th class="text-center">Lançar em aberto?</th></tr></thead>
+    <thead><tr><th>Domínio</th><th>Cliente no sistema</th><th class="text-end">Fixos</th><th class="text-end">13º</th><th>Serviços avulsos</th>
+      <th class="text-end">Recebido</th><th>Meses sem honorário</th><th>Esses meses…</th><th class="text-center">12/2026<br>em aberto</th></tr></thead>
     <tbody>
     {% for l in resumo.linhas %}
       <tr class="{% if not l.cliente %}table-warning{% endif %}">
         <td class="small"><b>{{ l.codigo }}</b> {{ l.nome }}</td>
-        <td style="min-width:260px">
+        <td style="min-width:240px">
           {% if confirmado %}{{ l.cliente|default:"— não importado —" }}
           {% else %}<select name="cliente_{{ l.indice }}" class="form-select form-select-sm">
             <option value="">— não importar —</option>
             {% for c in clientes_sistema %}<option value="{{ c.pk }}" {% if l.cliente and l.cliente.pk == c.pk %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
           </select>{% if l.cliente %}<div class="small text-muted">casou por {{ l.como }}{% if l.contrato_criado %} · cria contrato{% endif %}</div>{% endif %}{% endif %}</td>
-        <td class="text-end">{{ l.pagos|add:l.baixados }}{% if l.existentes %}<div class="small text-muted">{{ l.existentes }} já pago(s)</div>{% endif %}</td>
+        <td class="text-end">{{ l.fixos|add:l.baixados }}</td>
+        <td class="text-end">{{ l.decimo|default:"" }}</td>
+        <td class="small">{{ l.servicos|default:"" }}{% if l.parciais %}<div class="text-danger">{{ l.parciais }} pagamento(s) parcial(is): saldo em aberto</div>{% endif %}</td>
         <td class="text-end">{{ l.recebido|brl }}</td>
         <td class="small">{% for m in l.meses_sem %}{{ m|date:"m/Y" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
-        <td class="text-center">{% if l.meses_sem %}{% if confirmado %}{% if l.abertos %}{{ l.abertos }} criado(s){% else %}não{% endif %}
-          {% else %}<input type="checkbox" name="abertos_{{ l.indice }}" value="1" class="form-check-input" {% if l.abertos_marcado %}checked{% endif %}>{% endif %}{% endif %}</td>
+        <td>{% if l.meses_sem %}{% if confirmado %}{% if l.pagos_adiantados %}pagos adiantado{% elif l.abertos %}em aberto{% else %}sem cobrança{% endif %}
+          {% else %}<select name="meses_{{ l.indice }}" class="form-select form-select-sm">{% for v, t in acoes %}<option value="{{ v }}" {% if l.meses_escolha == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>{% endif %}{% endif %}</td>
+        <td class="text-center">{% if not l.tem_dezembro %}{% if confirmado %}{% if l.dezembro_marcado %}sim{% endif %}{% else %}<input type="checkbox" name="dezembro_{{ l.indice }}" value="1" class="form-check-input" {% if l.dezembro_marcado %}checked{% endif %}>{% endif %}{% else %}<span class="small text-muted">já no relatório</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody></table></div>
   <div class="card-body border-top small text-muted">
-    Desmarque "Lançar em aberto" para clientes que saíram ou não foram cobrados nesses meses.
-    Clientes sem contrato ganham um contrato com o valor mais frequente do ano (sem reajuste automático e sem 13º) — confira depois.
+    <b>Meses sem honorário:</b> "Em aberto" = o cliente deve; "Pago adiantado" = lança como pago com o valor de sempre; "Não houve cobrança" = não lança nada.
+    Marque "12/2026 em aberto" para quem já deve dezembro. Use de preferência o relatório <b>detalhado por evento</b>: ele separa honorário fixo, 13º e serviços avulsos.
+    Clientes sem contrato ganham um com o valor fixo mais frequente do ano (sem reajuste automático e sem 13º) — confira depois.
     {% if nao_lidas %}<div class="text-danger mt-2">{{ nao_lidas|length }} linha(s) do PDF não foram entendidas: {{ nao_lidas|slice:":3"|join:" | " }}</div>{% endif %}
   </div>
 </div>
