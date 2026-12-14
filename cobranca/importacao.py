@@ -32,8 +32,10 @@ ALIASES = {
     "inicio_atividade": ["inicio atividades", "inicio das atividades", "data de abertura", "abertura"],
     "natureza_juridica": ["natureza juridica", "natureza"],
     "contador": ["contador", "contador responsavel", "responsavel no escritorio"],
+    "situacao_origem": ["situacao no dominio"],
+    "codigo_origem": ["codigo no dominio"],
 }
-CAMPOS_EXTRAS = {"inicio_atividade", "natureza_juridica", "contador"}  # não são campos do cliente; vão para outros módulos
+CAMPOS_EXTRAS = {"inicio_atividade", "natureza_juridica", "contador", "situacao_origem", "codigo_origem"}  # não são campos do cliente; vão para outros módulos
 
 
 def _norm(texto):
@@ -104,7 +106,20 @@ def normalizar_documento(valor):
     return d
 
 
+def _linhas_pdf(conteudo):
+    """PDF de relatório (ex.: fichas 'Empresas — dados cadastrais' do Domínio) em linhas de células.
+
+    O pdftotext -layout mantém as colunas; dois ou mais espaços separam rótulo e valor."""
+    import re
+    from .historico import _texto_pdf
+    if not conteudo.startswith(b"%PDF"):
+        raise ValueError("o arquivo não é um PDF")
+    return [[c for c in re.split(r"\s{2,}", l.strip()) if c] for l in _texto_pdf(conteudo).splitlines()]
+
+
 def ler_linhas(nome_arquivo, conteudo):
+    if nome_arquivo.lower().endswith(".pdf"):
+        return _linhas_pdf(conteudo)
     if nome_arquivo.lower().endswith(".xls"):
         import xlrd
         sh = xlrd.open_workbook(file_contents=conteudo).sheet_by_index(0)
@@ -133,7 +148,8 @@ FICHA = {  # rótulo da ficha -> cabeçalho equivalente
     "E-mail:": "E-mail", "Telefone:": "Telefone", "Insc. estadual:": "Inscrição estadual",
     "Insc. municipal:": "Inscrição municipal", "Endereço:": "Endereço", "Número:": "Número", "Bairro:": "Bairro",
     "Município:": "Município", "UF:": "UF", "CEP:": "CEP", "Responsável Legal:": "Contato",
-    "Início atividades:": "Início atividades", "Contador:": "Contador",
+    "Início atividades:": "Início atividades", "Contador:": "Contador", "Situação:": "Situação no Domínio",
+    "Código:": "Código no Domínio",
 }
 FICHA_OBS = ["Código:", "Natureza Jurídica:", "CNAE 2.3:", "Ramo de atividade:", "Contador:", "Cliente desde:",
              "Complemento:", "Módulos:"]
@@ -224,6 +240,12 @@ def analisar(nome_arquivo, conteudo):
             situacao, motivo = "novo", ""
             if len(doc) == 14 and not dados.get("regime"):
                 motivo = "regime não informado — complete depois"
+        origem = _norm(dados.get("situacao_origem"))
+        codigo = so_digitos(dados.get("codigo_origem", ""))
+        if origem.startswith("inativ"):
+            situacao, motivo = "ignorado", "inativa no Domínio"
+        elif codigo and int(codigo) >= 9990 and _norm(dados.get("nome")).startswith(("empresa ", "escritorio contabil")):
+            situacao, motivo = "ignorado", "empresa-modelo do Domínio"
         vistos.add(doc)
         resultado.append({"linha": num, "dados": dados, "situacao": situacao, "motivo": motivo})
     return resultado, mapa, None
@@ -279,11 +301,15 @@ def importar(linhas, responsavel=None):
     criados = atualizados = 0
     for item in linhas:
         d = item["dados"]
+        if item.get("pular"):  # desmarcado na prévia
+            continue
         if item["situacao"] == "novo":
             campos = {c: _cortar(c, d[c]) for c in CAMPOS_TEXTO if d.get(c)}
             # sem regime na planilha: "Outro" até alguém completar (nunca supõe Simples)
             campos.setdefault("regime", "OUTRO" if len(d["documento"]) == 14 else "PF")
-            cli = Cliente.objects.create(documento=d["documento"], responsavel=responsavel, **campos)
+            # o "Contador" da ficha do Domínio vale mais que o responsável padrão escolhido na tela
+            dono = _usuario_por_nome(d.get("contador", "")) or responsavel
+            cli = Cliente.objects.create(documento=d["documento"], responsavel=dono, **campos)
             item["regime_aplicado"] = cli.regime not in ("OUTRO",)
             _extras(cli, d)
             criados += 1

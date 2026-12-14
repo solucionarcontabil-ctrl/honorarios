@@ -322,6 +322,10 @@ def importar_clientes(request):
             return redirect("importar_clientes")
         responsavel = _usuarios().filter(pk=dados["responsavel"]).first() if dados["responsavel"] else None
         linhas_imp = dados["linhas"]
+        marcados = set(request.POST.getlist("incluir"))
+        for i, linha in enumerate(linhas_imp):  # "selecao" vem da prévia: só ela permite desmarcar
+            if request.POST.get("selecao") and linha["situacao"] == "novo" and str(i) not in marcados:
+                linha["pular"] = True
         criados, atualizados = importar(linhas_imp, responsavel)
         from xmls.services import revincular
         revincular()  # liga XMLs que já estavam no sistema aos clientes novos
@@ -357,6 +361,6 @@ def importar_clientes(request):
             }
             contexto.update({
                 "linhas": linhas, "colunas": sorted(mapa),
-                "qtd": {s: len([l for l in linhas if l["situacao"] == s]) for s in ("novo", "existe", "erro")},
+                "qtd": {s: len([l for l in linhas if l["situacao"] == s]) for s in ("novo", "existe", "erro", "ignorado")},
             })
     return render(request, "obrigacoes/importar.html", contexto)

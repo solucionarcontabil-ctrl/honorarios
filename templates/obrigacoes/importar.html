@@ -7,7 +7,9 @@
 </div>
 {% if not linhas %}
 <div class="alert alert-light border small">
-  <b>Como tirar a lista do Domínio Web:</b> gere o relatório de empresas/clientes, exporte para Excel e envie aqui.
+  <b>Como tirar a lista do Domínio:</b> gere o relatório <i>Empresas — dados cadastrais</i> e envie o PDF (ou a exportação em Excel) aqui.
+  Empresas inativas no Domínio e as empresas-modelo (EMPRESA PADRÃO…) ficam de fora; o <i>Contador</i> de cada ficha vira o responsável
+  e o código do Domínio fica nas observações.
   Também serve qualquer planilha (.xlsx ou .csv) com cabeçalho. O sistema reconhece colunas como <i>Razão social, CNPJ, CPF,
   Nome fantasia, E-mail, Telefone, Regime/Tributação, Inscrição estadual, Município, UF</i>.
   Clientes já cadastrados (mesmo CNPJ/CPF) não são duplicados: o sistema só completa os campos vazios.
@@ -22,19 +24,21 @@
 {% else %}
 <div class="alert alert-light border">
   Colunas reconhecidas: {% for c in colunas %}<span class="badge bg-secondary">{{ c }}</span> {% endfor %}<br>
-  <b class="text-success">{{ qtd.novo }} novo(s)</b> · <b class="text-primary">{{ qtd.existe }} já cadastrado(s)</b> · <b class="text-danger">{{ qtd.erro }} com erro (serão ignorados)</b>
+  <b class="text-success">{{ qtd.novo }} novo(s)</b> · <b class="text-primary">{{ qtd.existe }} já cadastrado(s)</b> · <b class="text-danger">{{ qtd.erro }} com erro (serão ignorados)</b>{% if qtd.ignorado %} · <b class="text-secondary">{{ qtd.ignorado }} fora (inativas/modelos)</b>{% endif %}
+  <br><small>Desmarque na primeira coluna quem não deve virar cliente (ex.: o próprio escritório).</small>
 </div>
-<form method="post">{% csrf_token %}
+<form method="post" id="form-confirmar">{% csrf_token %}<input type="hidden" name="selecao" value="1">
   <button name="confirmar" value="1" class="btn btn-success mb-3"><i class="bi bi-check2-circle"></i> Confirmar importação</button>
   <a href="{% url 'importar_clientes' %}" class="btn btn-outline-secondary mb-3">Enviar outra planilha</a>
 </form>
 <div class="card shadow-sm"><div class="table-responsive"><table class="table table-sm mb-0">
-  <thead class="table-light"><tr><th>Linha</th><th>Situação</th><th>Nome</th><th>CNPJ/CPF</th><th>Regime</th><th>E-mail</th><th>Telefone</th><th>Cidade/UF</th></tr></thead>
-  <tbody>{% for l in linhas %}<tr class="{% if l.situacao == 'erro' %}table-danger{% elif l.situacao == 'existe' %}text-muted{% endif %}">
-    <td>{{ l.linha }}</td>
-    <td>{% if l.situacao == 'novo' %}<span class="badge bg-success">novo</span>{% elif l.situacao == 'existe' %}<span class="badge bg-primary">existe</span>{% else %}<span class="badge bg-danger">erro</span>{% endif %} <small>{{ l.motivo }}</small></td>
+  <thead class="table-light"><tr><th title="importar">✓</th><th>Linha</th><th>Situação</th><th>Nome</th><th>CNPJ/CPF</th><th>Responsável (Contador)</th><th>E-mail</th><th>Telefone</th><th>Cidade/UF</th></tr></thead>
+  <tbody>{% for l in linhas %}<tr class="{% if l.situacao == 'erro' %}table-danger{% elif l.situacao == 'existe' or l.situacao == 'ignorado' %}text-muted{% endif %}">
+    <td>{% if l.situacao == 'novo' %}<input type="checkbox" class="form-check-input" name="incluir" value="{{ forloop.counter0 }}" form="form-confirmar" checked>{% endif %}</td>
+    <td>{% if l.dados.codigo_origem %}<small class="text-muted">cód.</small> {{ l.dados.codigo_origem }}{% else %}{{ l.linha }}{% endif %}</td>
+    <td>{% if l.situacao == 'novo' %}<span class="badge bg-success">novo</span>{% elif l.situacao == 'existe' %}<span class="badge bg-primary">existe</span>{% elif l.situacao == 'ignorado' %}<span class="badge bg-secondary">fora</span>{% else %}<span class="badge bg-danger">erro</span>{% endif %} <small>{{ l.motivo }}</small></td>
     <td>{{ l.dados.nome }}{% if l.dados.nome_fantasia %}<br><small class="text-muted">{{ l.dados.nome_fantasia }}</small>{% endif %}</td>
-    <td>{{ l.dados.documento }}</td><td>{{ l.dados.regime }}</td><td class="small">{{ l.dados.email }}</td><td class="small">{{ l.dados.whatsapp }}</td>
+    <td>{{ l.dados.documento }}</td><td class="small">{% if l.dados.contador %}{{ l.dados.contador }}{% else %}{{ l.dados.regime }}{% endif %}</td><td class="small">{{ l.dados.email }}</td><td class="small">{{ l.dados.whatsapp }}</td>
     <td class="small">{{ l.dados.cidade }}{% if l.dados.uf %}/{{ l.dados.uf }}{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div></div>
 {% endif %}

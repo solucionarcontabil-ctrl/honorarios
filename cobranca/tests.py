@@ -193,6 +193,63 @@ class ImportacaoDominioTest(TestCase):
         self.assertIn("Código 12", p.observacoes)
         self.assertEqual(PerfilFiscal.objects.get(cliente=p).data_inicio_atividade, date(2020, 2, 10))
 
+    TEXTO_PDF = """Empresa:          PADARIA PAO QUENTE LTDA                                  Página:          1/3
+
+
+Código:                  12                                             Data da inscrição:     01/01/2020
+Razão social:            PADARIA PAO QUENTE LTDA                        Natureza Jurídica:     Sociedade Empresária Limitada
+Nome fantasia:                                                          Contador:              FULANO DE TAL
+Endereço:                RUA A                                          Cliente desde:         01/01/2020
+Número:                  10                                             Situação:              Ativa
+Município:               SAO PAULO                                      Data da situação:
+UF:                      SP                                             Motivo:                Outras
+CNPJ/CPF/CEI/CAEPF:      11.222.333/0001-81                             Data de registro:
+Sistema licenciado para ESCRITORIO
+Empresa:          CLINICA SORRISO                                          Página:          2/3
+Código:                  15                                             Data da inscrição:     01/01/2020
+Razão social:            CLINICA SORRISO                                Natureza Jurídica:
+Nome fantasia:           CLINICA                                        Contador:              FULANO DE TAL
+Número:                  5                                              Situação:              Inativa
+CNPJ/CPF/CEI/CAEPF:      45.723.174/0001-10                             Data de registro:
+Empresa:          EMPRESA PADRÃO - SIMPLES NACIONAL                        Página:          3/3
+Código:                  9992                                           Data da inscrição:     01/01/2010
+Razão social:            EMPRESA PADRÃO - SIMPLES NACIONAL              Natureza Jurídica:
+Nome fantasia:                                                          Contador:              FULANO DE TAL
+Número:                  1                                              Situação:              Ativa
+CNPJ/CPF/CEI/CAEPF:      11.444.777/0001-61                             Data de registro:
+"""
+
+    def test_pdf_do_dominio(self):
+        """PDF 'Empresas — dados cadastrais': inativas e modelos ficam fora; desmarcado na prévia não entra."""
+        from . import historico
+        fulano = get_user_model().objects.create_superuser("fulano", "f@f.com", "senha-muito-forte-1",
+                                                          first_name="Fulano", last_name="de Tal")
+        outro = get_user_model().objects.create_user("outro", first_name="Outro", last_name="Usuario")
+        self.client.force_login(fulano)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch.object(historico, "_texto_pdf", return_value=self.TEXTO_PDF):
+            r = self.client.post("/clientes/importar/", {
+                "arquivo": SimpleUploadedFile("Empresas.pdf", b"%PDF-1.4 teste"), "responsavel": outro.pk})
+        self.assertContains(r, "inativa no Domínio")
+        self.assertContains(r, "empresa-modelo do Domínio")
+        situacoes = [l["situacao"] for l in r.context["linhas"]]
+        self.assertEqual(situacoes, ["novo", "ignorado", "ignorado"])
+        self.client.post("/clientes/importar/", {"confirmar": "1", "selecao": "1", "incluir": ["0"]})
+        p = Cliente.objects.get(documento="11222333000181")
+        self.assertEqual(p.responsavel, fulano)  # o Contador da ficha vale mais que o responsável padrão da tela
+        self.assertIn("Código 12", p.observacoes)
+        self.assertEqual(Cliente.objects.count(), 1)
+
+    def test_pdf_desmarcado_nao_entra(self):
+        from . import historico
+        u = get_user_model().objects.create_superuser("fulano", "f@f.com", "senha-muito-forte-1")
+        self.client.force_login(u)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch.object(historico, "_texto_pdf", return_value=self.TEXTO_PDF):
+            self.client.post("/clientes/importar/", {"arquivo": SimpleUploadedFile("Empresas.pdf", b"%PDF-1.4 x")})
+        self.client.post("/clientes/importar/", {"confirmar": "1", "selecao": "1"})
+        self.assertFalse(Cliente.objects.exists())
+
     def test_completar_em_lote(self):
         from obrigacoes.models import ClienteObrigacao
         u = get_user_model().objects.create_superuser("contador", "c@c.com", "senha-muito-forte-1")
