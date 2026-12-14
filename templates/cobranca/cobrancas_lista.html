@@ -5,6 +5,7 @@
   <h4 class="mb-0">Cobranças</h4>
   <div class="d-flex gap-2">
     <a href="?{{ query }}&exportar=csv" class="btn btn-outline-secondary btn-sm"><i class="bi bi-filetype-csv"></i> Exportar (Excel)</a>
+    {% if request.user.is_staff %}<a href="{% url 'importar_historico' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload"></i> Importar histórico (Domínio)</a>{% endif %}
     <a href="{% url 'cobranca_nova' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Avulsa</a>
   </div>
 </div>

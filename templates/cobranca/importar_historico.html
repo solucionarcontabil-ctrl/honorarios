@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% load moeda %}
+{% block titulo %}Importar histórico de honorários{% endblock %}
+{% block conteudo %}
+<div class="page-head"><div><h4 class="mb-0">Importar histórico de honorários</h4>
+  <p>Lê o PDF da <b>Relação de Recebimentos</b> do Domínio e lança no sistema o que foi pago, mês a mês. Os meses sem recebimento
+  podem entrar como <b>em aberto</b> para você ver o que falta receber.</p></div>
+  <a href="{% url 'cobrancas' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Honorários</a></div>
+
+{% if not resumo or confirmado %}
+<div class="card mb-3"><div class="card-body">
+  <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">{% csrf_token %}
+    <div class="col-md-7"><label class="form-label small">PDF "Relação de Recebimentos" (Domínio → Honorários → Relatórios)</label>
+      <input type="file" name="arquivo" accept=".pdf" class="form-control" required></div>
+    <div class="col-auto"><button class="btn btn-primary"><i class="bi bi-eye"></i> Ver prévia</button></div>
+  </form>
+  <p class="small text-muted mt-2 mb-0">Nada é gravado antes de você confirmar. Importar o mesmo relatório de novo não duplica.</p>
+</div></div>
+{% endif %}
+
+{% if resumo %}
+<form method="post">{% csrf_token %}
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap justify-content-between gap-2">
+    <strong>{% if confirmado %}Importação concluída{% else %}Prévia — nada foi gravado ainda{% endif %}</strong>
+    <span class="small">Recebido: <b>{{ resumo.totais.recebido|brl }}</b> · Em aberto criado: <b class="text-danger">{{ resumo.totais.em_aberto|brl }}</b>
+      · {{ resumo.totais.pagos|default:0 }} pagos novos · {{ resumo.totais.baixados|default:0 }} baixas em honorários que já existiam
+      · {{ resumo.totais.abertos|default:0 }} em aberto · {{ resumo.totais.contratos|default:0 }} contrato(s) novo(s)</span>
+  </div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Domínio</th><th>Cliente no sistema</th><th class="text-end">Pagos</th><th class="text-end">Recebido</th>
+      <th>Meses sem recebimento</th><th class="text-center">Lançar em aberto?</th></tr></thead>
+    <tbody>
+    {% for l in resumo.linhas %}
+      <tr class="{% if not l.cliente %}table-warning{% endif %}">
+        <td class="small"><b>{{ l.codigo }}</b> {{ l.nome }}</td>
+        <td style="min-width:260px">
+          {% if confirmado %}{{ l.cliente|default:"— não importado —" }}
+          {% else %}<select name="cliente_{{ l.indice }}" class="form-select form-select-sm">
+            <option value="">— não importar —</option>
+            {% for c in clientes_sistema %}<option value="{{ c.pk }}" {% if l.cliente and l.cliente.pk == c.pk %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+          </select>{% if l.cliente %}<div class="small text-muted">casou por {{ l.como }}{% if l.contrato_criado %} · cria contrato{% endif %}</div>{% endif %}{% endif %}</td>
+        <td class="text-end">{{ l.pagos|add:l.baixados }}{% if l.existentes %}<div class="small text-muted">{{ l.existentes }} já pago(s)</div>{% endif %}</td>
+        <td class="text-end">{{ l.recebido|brl }}</td>
+        <td class="small">{% for m in l.meses_sem %}{{ m|date:"m/Y" }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        <td class="text-center">{% if l.meses_sem %}{% if confirmado %}{% if l.abertos %}{{ l.abertos }} criado(s){% else %}não{% endif %}
+          {% else %}<input type="checkbox" name="abertos_{{ l.indice }}" value="1" class="form-check-input" {% if l.abertos_marcado %}checked{% endif %}>{% endif %}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div class="card-body border-top small text-muted">
+    Desmarque "Lançar em aberto" para clientes que saíram ou não foram cobrados nesses meses.
+    Clientes sem contrato ganham um contrato com o valor mais frequente do ano (sem reajuste automático e sem 13º) — confira depois.
+    {% if nao_lidas %}<div class="text-danger mt-2">{{ nao_lidas|length }} linha(s) do PDF não foram entendidas: {{ nao_lidas|slice:":3"|join:" | " }}</div>{% endif %}
+  </div>
+</div>
+{% if not confirmado %}
+<div class="d-flex gap-2">
+  <button name="acao" value="previa" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Recalcular prévia</button>
+  <button name="acao" value="confirmar" class="btn btn-primary"><i class="bi bi-check2-circle"></i> Confirmar importação</button>
+</div>
+{% endif %}
+</form>
+{% endif %}
+{% endblock %}

@@ -395,3 +395,89 @@ class ContasRecebimentoTest(TestCase):
         self.assertNotContains(r, "Do William</a>")
         self.client.force_login(self.washington)
         self.assertEqual(self.client.get("/configuracoes/contas/").status_code, 403)
+
+
+TEXTO_RELACAO = """SILVEIRA FRANCA SERVICOS CONTABEIS LTDA
+RELAÇÃO DE RECEBIMENTOS
+Cliente: 12 Nome: ALFA COMERCIO DE PECAS LT
+01/2026 254 1/1 02/02/2026 900,00 0,00 900,00 19/03/2026 0,00 0,00 0,00 900,00
+02/2026 282 1/1 02/03/2026 900,00 0,00 900,00 19/03/2026 0,00 0,00 0,00 900,00
+02/2026 290 1/1 10/03/2026 120,00 0,00 120,00 11/03/2026 0,00 0,00 0,00 120,00
+04/2026 344 1/1 30/04/2026 1.350,00 0,00 1.350,00 21/05/2026 5,00 0,00 0,00 1.355,00
+Total do cliente: 3.270,00 0,00 3.270,00 0,00 0,00 0,00 3.275,00
+Cliente: 25 Nome: NAO CADASTRADO LTDA
+04/2026 345 1/1 11/05/2026 575,00 0,00 575,00 21/05/2026 0,00 0,00 0,00 575,00
+"""
+
+
+class HistoricoDominioTest(TestCase):
+    def setUp(self):
+        self.c = Cliente.objects.create(nome="ALFA COMERCIO DE PECAS LTDA", documento="11222333000181",
+                                        observacoes="Importado do Domínio — Código 12; Contador X")
+
+    def ler(self):
+        from . import historico
+        pagina = mock.Mock()
+        pagina.extract_text.return_value = TEXTO_RELACAO
+        with mock.patch("pypdf.PdfReader") as leitor:
+            leitor.return_value.pages = [pagina]
+            return historico.ler(b"%PDF-1.4 teste")
+
+    def test_leitura_e_casamento(self):
+        from . import historico
+        d = self.ler()
+        self.assertEqual([x["codigo"] for x in d["clientes"]], [12, 25])
+        self.assertEqual(d["clientes"][0]["parcelas"][3]["recebido"], Decimal("1355.00"))
+        historico.casar(d["clientes"])
+        self.assertEqual(d["clientes"][0]["cliente"], self.c)
+        self.assertIsNone(d["clientes"][1]["cliente"])
+        with self.assertRaises(historico.ArquivoInvalido):
+            historico.ler(b"nao e pdf")
+
+    def test_importacao(self):
+        from . import historico
+        d = self.ler()
+        historico.casar(d["clientes"])
+        esc = {0: {"cliente": self.c.pk, "abertos": True}, 1: {"cliente": None, "abertos": True}}
+        r = historico.importar(d, esc, simular=True)
+        self.assertFalse(Cobranca.objects.exists())
+        self.assertEqual(r["totais"]["pagos"], 4)
+        historico.importar(d, esc)
+        pagas = Cobranca.objects.filter(cliente=self.c, status=Cobranca.PAGA)
+        self.assertEqual(pagas.count(), 4)
+        self.assertEqual(pagas.get(tipo="AVULSO").valor, Decimal("120.00"))  # 2º lançamento de fevereiro
+        self.assertEqual(pagas.get(competencia=date(2026, 4, 1)).valor_pago, Decimal("1355.00"))
+        aberta = Cobranca.objects.get(cliente=self.c, status=Cobranca.ABERTA)
+        self.assertEqual((aberta.competencia, aberta.valor, aberta.vencimento), (date(2026, 3, 1), Decimal("900.00"), date(2026, 4, 2)))
+        contrato = self.c.contratos.get()
+        self.assertEqual((contrato.valor_mensal, contrato.cobra_13), (Decimal("900.00"), False))
+        r = historico.importar(d, esc)  # repetir não duplica
+        self.assertEqual(r["totais"]["existentes"], 4)
+        self.assertEqual(Cobranca.objects.filter(cliente=self.c).count(), 5)
+
+    def test_baixa_em_honorario_que_ja_existia(self):
+        from . import historico
+        Cobranca.objects.create(cliente=self.c, competencia=date(2026, 1, 1), descricao="Jan", valor=Decimal("900"),
+                                vencimento=date(2026, 2, 2))
+        d = self.ler()
+        historico.importar(d, {0: {"cliente": self.c.pk, "abertos": False}})
+        jan = Cobranca.objects.get(cliente=self.c, competencia=date(2026, 1, 1), tipo="MENSAL")
+        self.assertEqual((jan.status, jan.data_pagamento), (Cobranca.PAGA, date(2026, 3, 19)))
+        self.assertFalse(Cobranca.objects.filter(status=Cobranca.ABERTA).exists())
+
+    def test_tela(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(get_user_model().objects.create_user("adm", password="x", is_staff=True))
+        pagina = mock.Mock()
+        pagina.extract_text.return_value = TEXTO_RELACAO
+        with mock.patch("pypdf.PdfReader") as leitor:
+            leitor.return_value.pages = [pagina]
+            r = self.client.post("/cobrancas/importar-historico/",
+                                 {"arquivo": SimpleUploadedFile("r.pdf", b"%PDF-1.4 teste", "application/pdf")})
+            self.assertContains(r, "Prévia")
+            self.assertContains(r, "03/2026")
+            self.assertFalse(Cobranca.objects.exists())
+            r = self.client.post("/cobrancas/importar-historico/", {"acao": "confirmar", "cliente_0": self.c.pk,
+                                                                     "abertos_0": "1", "cliente_1": ""})
+            self.assertContains(r, "Importação concluída")
+        self.assertEqual(Cobranca.objects.filter(cliente=self.c).count(), 5)

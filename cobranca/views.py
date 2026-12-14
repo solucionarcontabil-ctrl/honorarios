@@ -600,3 +600,67 @@ def integracoes(request):
     return render(request, "cobranca/integracoes.html", {
         "cert_escritorio": Certificado.objects.filter(cliente__isnull=True, ativo=True).order_by("-validade_fim").first(),
     })
+
+
+# ---------------------------------------------------------------- histórico de honorários (Domínio)
+def _historico_tmp(token):
+    import tempfile
+    from pathlib import Path
+    if not token or not token.isalnum():
+        return None
+    return Path(tempfile.gettempdir()) / f"historico-{token}.pdf"
+
+
+@login_required
+def importar_historico(request):
+    import secrets as _secrets
+
+    from . import historico
+
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Somente administradores.")
+    ctx = {"clientes_sistema": Cliente.objects.order_by("nome")}
+    acao = request.POST.get("acao")
+    conteudo = None
+    if request.method == "POST" and acao in ("previa", "confirmar"):
+        caminho = _historico_tmp(request.session.get("historico_token", ""))
+        if not caminho or not caminho.exists():
+            messages.error(request, "A prévia expirou. Envie o PDF de novo.")
+            return redirect("importar_historico")
+        conteudo = caminho.read_bytes()
+    elif request.method == "POST":
+        arquivo = request.FILES.get("arquivo")
+        if not arquivo:
+            messages.error(request, "Escolha o PDF da Relação de Recebimentos.")
+            return render(request, "cobranca/importar_historico.html", ctx)
+        conteudo = arquivo.read()
+    if conteudo is not None:
+        try:
+            dados = historico.ler(conteudo)
+        except historico.ArquivoInvalido as e:
+            messages.error(request, str(e))
+            return render(request, "cobranca/importar_historico.html", ctx)
+        historico.casar(dados["clientes"])
+        if acao:
+            escolhas = {i: {"cliente": request.POST.get(f"cliente_{i}") or None,
+                            "abertos": bool(request.POST.get(f"abertos_{i}"))} for i in range(len(dados["clientes"]))}
+        else:
+            escolhas = {i: {"cliente": item["cliente"].pk if item["cliente"] else None, "abertos": True}
+                        for i, item in enumerate(dados["clientes"])}
+        confirmar = acao == "confirmar"
+        resumo = historico.importar(dados, escolhas, request.user, simular=not confirmar)
+        for linha, item in zip(resumo["linhas"], dados["clientes"]):
+            linha["como"] = item["como"] if linha["cliente"] and item["cliente"] and linha["cliente"].pk == item["cliente"].pk else "escolhido"
+            linha["abertos_marcado"] = escolhas[linha["indice"]]["abertos"]
+        ctx.update({"resumo": resumo, "nao_lidas": dados["nao_lidas"], "confirmado": confirmar})
+        if confirmar:
+            _historico_tmp(request.session.pop("historico_token", "")).unlink(missing_ok=True)
+            messages.success(request, "Histórico de honorários importado.")
+        elif not acao:
+            antigo = _historico_tmp(request.session.get("historico_token", ""))
+            if antigo:
+                antigo.unlink(missing_ok=True)
+            token = _secrets.token_hex(16)
+            _historico_tmp(token).write_bytes(conteudo)
+            request.session["historico_token"] = token
+    return render(request, "cobranca/importar_historico.html", ctx)
