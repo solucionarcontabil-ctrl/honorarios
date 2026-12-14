@@ -1,7 +1,8 @@
 """Empresa ativa e competência (como no layout do Muse / Domínio).
 
 A equipe trabalha numa empresa por vez: ela fica numa barra fixa no topo e os módulos
-do menu abrem direto nela. A competência escolhida na barra vira o mês padrão das telas.
+do menu abrem direto nela. Na barra escolhe-se só o ano de trabalho; as telas que pedem um mês
+usam o mês atual (ano corrente), dezembro (anos passados) ou janeiro (anos futuros).
 Ambas ficam na sessão do usuário (cada pessoa tem a sua).
 """
 from datetime import date
@@ -16,20 +17,33 @@ from django.views.decorators.http import require_POST
 from .models import Cliente
 
 CHAVE_EMPRESA = "empresa_ativa"
-CHAVE_COMP = "competencia"
+CHAVE_ANO = "ano"
+CHAVE_COMP = "competencia"  # versão antiga (mês e ano); lida só para não perder a escolha
 # rotas cujo parâmetro identifica um cliente: abrir a tela já ativa a empresa
 PARAMETROS_CLIENTE = ("cid", "cliente_id")
 ROTAS_PK_CLIENTE = {"cliente_detalhe", "cliente_editar"}
 PARAMETROS_MES = ("competencia", "mes")
 
 
-def competencia_de(request):
-    valor = request.session.get(CHAVE_COMP)
+def ano_de(request):
+    hoje = timezone.localdate()
     try:
-        a, m = valor.split("-")
-        return date(int(a), int(m), 1)
-    except (AttributeError, ValueError):
-        return timezone.localdate().replace(day=1)
+        ano = int(request.session.get(CHAVE_ANO) or str(request.session.get(CHAVE_COMP))[:4])
+    except (TypeError, ValueError):
+        return hoje.year
+    return ano if 1990 <= ano <= hoje.year + 5 else hoje.year
+
+
+def competencia_do_ano(ano):
+    """Mês padrão das telas dentro do ano escolhido."""
+    hoje = timezone.localdate()
+    if ano == hoje.year:
+        return hoje.replace(day=1)
+    return date(ano, 12 if ano < hoje.year else 1, 1)
+
+
+def competencia_de(request):
+    return competencia_do_ano(ano_de(request))
 
 
 class EmpresaAtivaMiddleware:
@@ -40,7 +54,8 @@ class EmpresaAtivaMiddleware:
 
     def __call__(self, request):
         request.empresa_ativa = None
-        request.competencia = competencia_de(request)
+        request.ano = ano_de(request)
+        request.competencia = competencia_do_ano(request.ano)
         if request.user.is_authenticated and not getattr(request, "acesso_portal", None):
             cid = request.session.get(CHAVE_EMPRESA)
             if cid:
@@ -97,17 +112,20 @@ def ativar(request):
 @login_required
 @require_POST
 def competencia(request):
-    atual = competencia_de(request)
+    """Troca o ano de trabalho (setas ‹ › ou a lista)."""
+    ano = ano_de(request)
     acao = request.POST.get("acao")
     if acao in ("anterior", "proximo"):
-        t = atual.year * 12 + atual.month - 1 + (-1 if acao == "anterior" else 1)
-        nova = date(t // 12, t % 12 + 1, 1)
+        ano += -1 if acao == "anterior" else 1
     else:
         try:
-            nova = date(int(request.POST.get("ano")), int(request.POST.get("mes")), 1)
+            ano = int(request.POST.get("ano"))
         except (TypeError, ValueError):
-            nova = atual
-    request.session[CHAVE_COMP] = f"{nova:%Y-%m}"
+            pass
+    ano = max(1990, min(ano, timezone.localdate().year + 5))
+    request.session[CHAVE_ANO] = ano
+    request.session.pop(CHAVE_COMP, None)
+    nova = competencia_do_ano(ano)
     return redirect(_trocar_mes_na_url(_seguro(request.POST.get("proximo"), reverse("painel")), nova))
 
 

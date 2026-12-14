@@ -352,14 +352,28 @@ class EmpresaAtivaTest(TestCase):
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         self.assertNotIn("empresa_ativa", self.client.session)
 
-    def test_competencia(self):
-        self.client.post("/competencia/", {"mes": "12", "ano": "2026"})
+    @mock.patch("cobranca.ativa.timezone.localdate", return_value=date(2026, 12, 14))
+    def test_ano_de_trabalho(self, _hoje):
+        from .ativa import competencia_do_ano
+        self.client.post("/competencia/", {"ano": "2026"})
+        self.assertEqual(self.client.session["ano"], 2026)
         r = self.client.post("/competencia/", {"acao": "proximo", "proximo": "/obrigacoes/?mes=2026-12&x=1"})
-        self.assertEqual(self.client.session["competencia"], "2027-01")
-        self.assertRedirects(r, "/obrigacoes/?mes=2027-01&x=1", fetch_redirect_response=False)
+        self.assertEqual(self.client.session["ano"], 2027)
+        self.assertRedirects(r, "/obrigacoes/?mes=2027-01&x=1", fetch_redirect_response=False)  # ano futuro: janeiro
         self.client.post("/competencia/", {"acao": "anterior"})
         self.client.post("/competencia/", {"acao": "anterior"})
-        self.assertEqual(self.client.session["competencia"], "2026-11")
+        self.assertEqual(self.client.session["ano"], 2025)
+        self.assertEqual(competencia_do_ano(2025), date(2025, 12, 1))  # ano passado: dezembro
+        self.assertEqual(competencia_do_ano(2026), date(2026, 12, 1))  # ano corrente: mês atual
+        r = self.client.get("/")
+        self.assertContains(r, 'value="2025" selected')
+        self.assertNotContains(r, 'name="mes"')
+        # sessão antiga (mês e ano) continua valendo pelo ano
+        sessao = self.client.session
+        del sessao["ano"]
+        sessao["competencia"] = "2024-05"
+        sessao.save()
+        self.assertContains(self.client.get("/"), 'value="2024" selected')
 
     def test_menu_marca_item_atual(self):
         r = self.client.get("/referencias/")

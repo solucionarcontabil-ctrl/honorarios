@@ -36,7 +36,7 @@
       </div>
       <div class="topbar-actions">
         {% if cronometro %}<a class="timer-chip" href="{% url 'horas' %}" title="Cronômetro rodando"><i class="bi bi-record-circle"></i> {{ cronometro.cliente|default:"Escritório"|truncatechars:18 }} · {{ cronometro.horas_texto }}</a>{% endif %}
-        <span class="comp-chip">Competência: <strong>{{ competencia_nome }}</strong></span>
+        <span class="comp-chip">Ano: <strong>{{ request.ano|stringformat:"d" }}</strong></span>
         <div class="dropdown">
           <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-person-circle"></i> Conta</button>
           <ul class="dropdown-menu dropdown-menu-end">
@@ -58,11 +58,10 @@
       {% endif %}
       <form method="post" action="{% url 'competencia' %}" class="periodo-sel">{% csrf_token %}
         <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
-        <span class="active-bar-label">Competência:</span>
-        <button name="acao" value="anterior" class="btn btn-light btn-sm" title="Mês anterior">‹</button>
-        <select name="mes" class="form-select form-select-sm" onchange="this.form.submit()">{% for n, nome in seletor_meses %}<option value="{{ n }}" {% if n == competencia.month %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select>
-        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()">{% for a in seletor_anos %}<option value="{{ a|stringformat:"d" }}" {% if a == competencia.year %}selected{% endif %}>{{ a|stringformat:"d" }}</option>{% endfor %}</select>
-        <button name="acao" value="proximo" class="btn btn-light btn-sm" title="Próximo mês">›</button>
+        <span class="active-bar-label">Ano:</span>
+        <button name="acao" value="anterior" class="btn btn-light btn-sm" title="Ano anterior">‹</button>
+        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Ano de trabalho">{% for a in seletor_anos %}<option value="{{ a|stringformat:"d" }}" {% if a == request.ano %}selected{% endif %}>{{ a|stringformat:"d" }}</option>{% endfor %}</select>
+        <button name="acao" value="proximo" class="btn btn-light btn-sm" title="Próximo ano">›</button>
       </form>
       <form method="post" action="{% url 'ativar_empresa' %}" class="troca-empresa">{% csrf_token %}
         <input type="hidden" name="proximo" value="{{ request.get_full_path }}">
