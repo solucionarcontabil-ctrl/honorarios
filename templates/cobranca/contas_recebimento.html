@@ -17,7 +17,8 @@
             <div class="small text-muted">{{ c.nome_titular }}{% if c.documento %} · {{ c.documento_formatado }}{% endif %}</div></td>
           <td class="small">{% if c.responsavel %}{{ c.responsavel.get_full_name|default:c.responsavel.username }}{% else %}—{% endif %}</td>
           <td>{% if c.pix_ok %}<i class="bi bi-check-circle text-success"></i>{% else %}<span class="small text-danger">sem chave</span>{% endif %}</td>
-          <td class="small">{% if asaas_ok %}<i class="bi bi-check-circle text-success"></i>{% elif c.asaas_variavel %}<span class="text-warning">chave não instalada</span>{% else %}não usa{% endif %}</td>
+          <td class="small">{% if asaas_ok %}<i class="bi bi-check-circle text-success"></i>
+            <form method="post" action="{% url 'conta_recebimento' c.pk %}" class="d-inline">{% csrf_token %}<button name="testar_asaas" value="1" class="btn btn-link btn-sm p-0 ms-1">testar conexão</button></form>{% elif c.asaas_variavel %}<span class="text-warning">chave não instalada</span>{% else %}não usa{% endif %}</td>
           <td class="text-end">{{ c.n_clientes }}</td>
           <td><a href="{% url 'conta_recebimento' c.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a></td></tr>
       {% empty %}<tr><td colspan="6" class="text-muted p-3">Nenhuma conta cadastrada ainda. Cadastre a sua e a do seu sócio ao lado.</td></tr>

@@ -519,6 +519,12 @@ def contas_recebimento(request, pk=None):
     if not request.user.is_staff:
         return HttpResponseForbidden("Somente administradores.")
     conta = get_object_or_404(ContaRecebimento, pk=pk) if pk else None
+    if request.method == "POST" and request.POST.get("testar_asaas") and conta:
+        try:
+            messages.success(request, f"{conta}: {asaas.testar(conta)}")
+        except asaas.AsaasErro as e:
+            messages.error(request, f"{conta}: {e}")
+        return redirect("contas_recebimento")
     form = ContaRecebimentoForm(request.POST or None, instance=conta)
     if request.method == "POST" and form.is_valid():
         form.save()

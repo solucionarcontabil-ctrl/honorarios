@@ -603,3 +603,25 @@ class HistoricoDominioTest(TestCase):
                                                                      "meses_0": "nada", "dezembro_0": "1"})
             self.assertContains(r, "Importação concluída")
         self.assertTrue(Cobranca.objects.filter(cliente=self.c, competencia=date(2026, 12, 1)).exists())
+
+
+class AsaasTestarTest(TestCase):
+    @override_settings(ASAAS_AMBIENTE="producao")
+    @mock.patch.dict("os.environ", {"ASAAS_API_KEY_WILLIAM": "chave-teste"})
+    def test_testar_conexao(self):
+        from .models import ContaRecebimento
+        u = get_user_model().objects.create_superuser("adm", "a@a.com", "senha-muito-forte-1")
+        self.client.force_login(u)
+        conta = ContaRecebimento.objects.create(nome="William", nome_titular="William", asaas_variavel="ASAAS_API_KEY_WILLIAM")
+        resp = mock.Mock(status_code=200, content=b"{}")
+        resp.json.return_value = {"totalCount": 3, "data": []}
+        with mock.patch("cobranca.asaas.requests.request", return_value=resp) as req:
+            r = self.client.post(f"/configuracoes/contas/{conta.pk}/", {"testar_asaas": "1"}, follow=True)
+        self.assertContains(r, "Conexão OK com o Asaas em produção: 3 cliente(s)")
+        self.assertEqual(req.call_args.kwargs["headers"]["access_token"], "chave-teste")
+        self.assertTrue(req.call_args.args[1].startswith("https://api.asaas.com/v3/customers"))
+        recusa = mock.Mock(status_code=401, content=b"x", text="x")
+        recusa.json.return_value = {"errors": [{"description": "Chave inválida"}]}
+        with mock.patch("cobranca.asaas.requests.request", return_value=recusa):
+            r = self.client.post(f"/configuracoes/contas/{conta.pk}/", {"testar_asaas": "1"}, follow=True)
+        self.assertContains(r, "Asaas recusou (401): Chave inválida")

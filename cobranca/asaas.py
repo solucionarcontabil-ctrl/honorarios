@@ -67,6 +67,13 @@ def _req(metodo, caminho, conta=None, **kwargs):
     return r.json() if r.content else {}
 
 
+def testar(conta):
+    """Confere a chave sem criar nada no Asaas. Retorna o texto para mostrar na tela."""
+    dados = _req("GET", "/customers", conta, params={"limit": 1})
+    ambiente = "produção" if settings.ASAAS_AMBIENTE == "producao" else "sandbox (testes)"
+    return f"Conexão OK com o Asaas em {ambiente}: {dados.get('totalCount', 0)} cliente(s) cadastrado(s) nessa conta."
+
+
 def garantir_cliente(cliente, conta=None):
     if cliente.asaas_id:
         return cliente.asaas_id
