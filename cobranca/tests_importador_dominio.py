@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+from datetime import date
 from decimal import Decimal
 from io import StringIO
 
@@ -237,6 +238,62 @@ class ImportadorDominioTest(TestCase):
         self.assertEqual(contagens, (Cliente.objects.count(), Contrato.objects.count(),
                                      Cobranca.objects.count(), Fornecedor.objects.count(),
                                      Produto.objects.count(), HistoricoReajuste.objects.count()))
+
+    def test_mescla_preserva_contratos_e_corta_periodo(self):
+        executar(["clientes"], self.dir)
+        alfa = Cliente.objects.get(codigo=10)
+        antigo = Contrato.objects.create(
+            cliente=alfa, valor_mensal=Decimal("999.00"),
+            data_inicio=date(2024, 1, 1))
+        Contrato.objects.create(
+            cliente=alfa, valor_mensal=Decimal("111.00"),
+            data_inicio=date(2025, 6, 1))
+        opcoes = {"preservar_contratos": True,
+                  "honorarios_ate": date(2025, 11, 1)}
+        rel = executar(["honorarios"], self.dir, opcoes=opcoes)["honorarios"]
+        # nenhum contrato/reajuste do Domínio; existentes intactos
+        self.assertEqual(Contrato.objects.count(), 2)
+        self.assertFalse(Contrato.objects.exclude(origem_ref="").exists())
+        self.assertEqual(HistoricoReajuste.objects.count(), 0)
+        antigo.refresh_from_db()
+        self.assertEqual(antigo.valor_mensal, Decimal("999.00"))
+        self.assertEqual(rel.contadores["contratos_dominio_nao_importados_preservar"], 2)
+        self.assertEqual(rel.contadores["reajustes_dominio_nao_importados_preservar"], 1)
+        self.assertEqual(rel.contadores["clientes_com_varios_contratos_ativos"], 1)
+        # corte: só nov/2025 entra (mensal + 13º); dez/2025 fica fora
+        self.assertEqual(rel.contadores["cobrancas_criadas"], 2)
+        self.assertEqual(rel.contadores["cobrancas_fora_do_periodo_honorarios_ate"], 2)
+        self.assertEqual(rel.contadores["cobrancas_ligadas_contrato_existente"], 2)
+        for cobranca in Cobranca.objects.all():
+            self.assertEqual(cobranca.contrato, antigo)  # mais antigo
+            self.assertEqual(cobranca.competencia, date(2025, 11, 1))
+        # idempotência da mescla
+        rel = executar(["honorarios"], self.dir, opcoes=opcoes)["honorarios"]
+        self.assertEqual(rel.contadores["cobrancas_criadas"], 0)
+        self.assertEqual(rel.contadores["cobrancas_existentes"], 2)
+        self.assertEqual(Cobranca.objects.count(), 2)
+        self.assertEqual(Contrato.objects.count(), 2)
+
+    def test_mescla_sem_contrato_existente(self):
+        executar(["clientes"], self.dir)
+        rel = executar(["honorarios"], self.dir,
+                       opcoes={"preservar_contratos": True})["honorarios"]
+        self.assertEqual(Contrato.objects.count(), 0)
+        self.assertEqual(rel.contadores["cobrancas_criadas"], 4)
+        self.assertEqual(rel.contadores["cobrancas_sem_contrato_existente"], 3)
+        self.assertTrue(all(c.contrato is None for c in Cobranca.objects.all()))
+
+    def test_command_mescla_e_periodo_invalido(self):
+        from django.core.management.base import CommandError
+        saida = StringIO()
+        call_command("importar_dominio", "--simular", "--etapa", "honorarios",
+                     "--preservar-contratos", "--honorarios-ate", "2025-11",
+                     "--dir", self.dir, stdout=saida)
+        self.assertIn("contratos_dominio_nao_importados_preservar: 2",
+                      saida.getvalue())
+        with self.assertRaises(CommandError):
+            call_command("importar_dominio", "--honorarios-ate", "2025-13",
+                         "--dir", self.dir, stdout=StringIO())
 
     def test_command_simular(self):
         saida = StringIO()

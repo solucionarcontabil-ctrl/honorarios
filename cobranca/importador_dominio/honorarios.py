@@ -31,6 +31,12 @@ Decisões (ver IMPORTADOR-ETAPAS-B.md):
   adicionais (IRPJ/SPEED etc.), não o honorário principal — 16 dos 17
   contratos ligados já têm valor real e só 1 contrato de R$ 1,00 tem
   FIXO (evento adicional); portanto FIXO não substitui VALOR_CONTRATO.
+- Mescla (--preservar-contratos): contratos/reajustes do Domínio NÃO são
+  criados; cobrança MENSAL/13 liga no contrato ativo já existente do
+  cliente (único, ou o mais antigo se houver vários, contado); sem
+  contrato existente entra sem contrato, contada. Com --honorarios-ate
+  AAAA-MM, cobrança com competência posterior ao corte não entra e é
+  contada em cobrancas_fora_do_periodo_honorarios_ate.
 """
 import re
 import unicodedata
@@ -52,6 +58,21 @@ def _tipo_evento(codigo, descricao):
     if codigo == 26 or re.match(r"13\s*[.ºO°]?\s*(MENSALIDADE|HONORARIO|SALARIO)|DECIMO TERCEIRO", desc):
         return "13"
     return "AVULSO"
+
+
+def _contratos_existentes(rel, clientes):
+    """Mescla: {codigo_dominio: contrato ativo mais antigo já existente}."""
+    por_cliente_pk = defaultdict(list)
+    for contrato in (Contrato.objects.filter(ativo=True)
+                     .order_by("data_inicio", "id")):
+        por_cliente_pk[contrato.cliente_id].append(contrato)
+    rel.conta("contratos_ativos_existentes_preservados",
+              sum(len(v) for v in por_cliente_pk.values()))
+    rel.conta("clientes_com_varios_contratos_ativos",
+              sum(1 for v in por_cliente_pk.values() if len(v) > 1))
+    return {codigo: por_cliente_pk[cliente.pk][0]
+            for codigo, cliente in clientes.items()
+            if por_cliente_pk.get(cliente.pk)}
 
 
 def _contratos(diretorio, rel, clientes):
@@ -215,9 +236,18 @@ def _cobrancas(diretorio, rel, clientes, contratos_por_cliente):
             rel.erro("cobranca_sem_competencia_vencimento_ou_valor")
             continue
         competencia = competencia.replace(day=1)
+        ate = rel.opcoes.get("honorarios_ate")
+        if ate is not None and competencia > ate:
+            rel.conta("cobrancas_fora_do_periodo_honorarios_ate")
+            continue
         descricao_evento = eventos.get(i_ev, "")
         tipo = _tipo_evento(i_ev, descricao_evento)
         contrato = contratos_por_cliente.get(i_cliente) if tipo in ("MENSAL", "13") else None
+        if rel.opcoes.get("preservar_contratos") and tipo in ("MENSAL", "13"):
+            if contrato is not None:
+                rel.conta("cobrancas_ligadas_contrato_existente")
+            else:
+                rel.conta("cobrancas_sem_contrato_existente")
         if contrato is not None and (contrato.pk, competencia, tipo) in mensalidades:
             tipo = "AVULSO"
             contrato = None
@@ -271,8 +301,17 @@ def _cobrancas(diretorio, rel, clientes, contratos_por_cliente):
 
 def importar(diretorio, rel):
     clientes = clientes_por_codigo()
-    contratos = _contratos(diretorio, rel, clientes)
-    _reajustes(diretorio, rel, contratos, clientes)
+    if rel.opcoes.get("preservar_contratos"):
+        contratos = _contratos_existentes(rel, clientes)
+        linhas = carregar(diretorio, "HRCONTRATO", rel)
+        if linhas is not None:
+            rel.conta("contratos_dominio_nao_importados_preservar", len(linhas))
+        reajustes = carregar(diretorio, "HRREAJUSTE_CONTRATO", rel)
+        if reajustes is not None:
+            rel.conta("reajustes_dominio_nao_importados_preservar", len(reajustes))
+    else:
+        contratos = _contratos(diretorio, rel, clientes)
+        _reajustes(diretorio, rel, contratos, clientes)
     _cobrancas(diretorio, rel, clientes, contratos)
 
     hr = carregar(diretorio, "HRCLIENTE", rel)

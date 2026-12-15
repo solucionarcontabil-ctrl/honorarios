@@ -37,8 +37,9 @@ CODIGO_MODELO_MIN = 9000      # códigos >= 9000 são empresas-modelo/padrão
 class Relatorio:
     """Contadores e erros agregados de uma etapa (sem dado individual)."""
 
-    def __init__(self, etapa):
+    def __init__(self, etapa, opcoes=None):
         self.etapa = etapa
+        self.opcoes = dict(opcoes or {})
         self.contadores = Counter()
         self.erros = Counter()
 
@@ -57,7 +58,7 @@ class _Simulacao(Exception):
     pass
 
 
-def executar(etapas, diretorio, simular=False):
+def executar(etapas, diretorio, simular=False, opcoes=None):
     """Roda as etapas (lista de nomes) numa transação; simular desfaz tudo.
 
     Devolve {etapa: Relatorio}. Erro inesperado numa etapa desfaz a transação
@@ -69,7 +70,7 @@ def executar(etapas, diretorio, simular=False):
     try:
         with transaction.atomic():
             for nome in etapas:
-                rel = Relatorio(nome)
+                rel = Relatorio(nome, opcoes=opcoes)
                 ETAPAS[nome](diretorio, rel)
                 relatorios[nome] = rel
             if simular:
