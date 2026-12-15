@@ -113,6 +113,21 @@ class RelatoriosTest(Base):
         self.assertEqual(por["1"]["saldo"], D("11000"))   # sintética soma as filhas
         self.assertEqual(por["3.1.01.001"]["saldo"], D("-3000"))  # credor
 
+    def test_balancete_codigo_com_sufixo(self):
+        # Conta importada com classificação duplicada ganha sufixo (ex.: -547);
+        # a ordenação do balancete não pode comparar int com str.
+        from .models import Conta
+
+        sufixo = Conta.objects.create(
+            cliente=self.c, codigo="1.1.01.001-547", reduzido=999001,
+            nome="Caixa duplicado importado", natureza="01", sintetica=False)
+        self.lanc(date(2026, 1, 8), sufixo, self.capital, "100")
+        linhas, td, tc = services.balancete(self.c, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(td, tc)
+        codigos = [l["conta"].codigo for l in linhas]
+        self.assertIn("1.1.01.001-547", codigos)
+        self.assertLess(codigos.index("1.1.01.001"), codigos.index("1.1.01.001-547"))
+
     def test_dre_e_balanco_fecham(self):
         d = services.dre(self.c, date(2026, 1, 1), date(2026, 12, 31))
         self.assertEqual((d["lucro_bruto"], d["liquido"]), (D("1800"), D("1000")))

@@ -1,4 +1,5 @@
 """Regras contábeis: validação de lançamentos, períodos fechados, estorno, saldos e relatórios."""
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -190,6 +191,16 @@ def saldo_com_sinal(conta, deb, cred):
     return (deb - cred) if conta.devedora else (cred - deb)
 
 
+def chave_codigo(codigo):
+    """Ordenação natural de classificação, inclusive com sufixo (ex.: '1.1.01-547').
+
+    Contas importadas podem trazer trecho não numérico; cada pedaço vira
+    (0, número, '') ou (1, 0, texto) para nunca comparar int com str.
+    """
+    return tuple((0, int(p), "") if p.isdigit() else (1, 0, p)
+                 for p in re.findall(r"\d+|\D+", codigo or ""))
+
+
 def balancete(cliente, inicio, fim, so_com_movimento=True):
     """Linhas com saldo anterior, débitos, créditos e saldo final; sintéticas somam as filhas."""
     contas = list(cliente.contas.all())
@@ -211,7 +222,7 @@ def balancete(cliente, inicio, fim, so_com_movimento=True):
                 l["deb"] += p[0]
                 l["cred"] += p[1]
     resultado = []
-    for codigo in sorted(linhas, key=lambda k: [int(x) if x.isdigit() else x for x in k.split(".")]):
+    for codigo in sorted(linhas, key=chave_codigo):
         l = linhas[codigo]
         c = l["conta"]
         l["saldo_ant"] = l["ant_d"] - l["ant_c"]
