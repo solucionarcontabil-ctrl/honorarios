@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}Entrar{% endblock %}
 {% block publico %}
 <div class="login-wrap">
   <div class="login-card">
     <div class="login-brand">
-      <div class="logo">{{ escritorio_publico.iniciais }}</div>
-      <div><h1>{{ escritorio_publico.nome_escritorio }}</h1><p>Sistema contábil próprio</p></div>
+      <img class="login-logo" src="{% static 'img/logo-solucionar.webp' %}" alt="{{ escritorio_publico.nome_escritorio }}">
+      <p>Sistema contábil próprio</p>
     </div>
     {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} py-2 small">{{ m }}</div>{% endfor %}
     {% if form.errors %}<div class="alert alert-danger py-2 small">Usuário ou senha incorretos.</div>{% endif %}

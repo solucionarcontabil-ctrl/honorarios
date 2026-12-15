@@ -24,6 +24,7 @@ h4 { font-size: 1.4rem; font-weight: 650; }
 .brand:hover { color: inherit; }
 .logo { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; display: flex;
   align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; flex: none; }
+.logo-img { width: 44px; height: 46px; object-fit: contain; flex: none; }
 .brand strong { display: block; color: #fff; font-size: .98rem; line-height: 1.2; }
 .brand small { color: #94a3b8; font-size: .78rem; }
 .nav-lateral { padding: .5rem .6rem 1rem; display: flex; flex-direction: column; gap: .1rem; }
@@ -111,10 +112,9 @@ h4 { font-size: 1.4rem; font-weight: 650; }
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem;
   background: linear-gradient(160deg, #1b2a41 0%, #24344f 55%, #0f766e 140%); }
 .login-card { background: #fff; border-radius: 14px; padding: 2rem; width: 100%; max-width: 440px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
-.login-brand { display: flex; gap: .9rem; align-items: center; margin-bottom: 1rem; }
-.login-brand .logo { background: var(--navy); width: 52px; height: 52px; font-size: 1.25rem; }
-.login-brand h1 { font-size: 1.35rem; margin: 0; }
-.login-brand p { color: var(--muted); font-size: .9rem; margin: 0; }
+.login-brand { text-align: center; margin-bottom: 1rem; }
+.login-logo { width: 100%; max-width: 320px; height: auto; }
+.login-brand p { color: var(--muted); font-size: .9rem; margin: .35rem 0 0; }
 
 /* ---------- responsivo ---------- */
 @media (max-width: 991.98px) {

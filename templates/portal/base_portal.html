@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Portal do cliente{% endblock %} · {{ escritorio.nome_escritorio }}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <style>body{background:#f4f6f9}.navbar-brand{font-weight:600}.card-atalho{transition:transform .1s}.card-atalho:hover{transform:translateY(-2px)}
@@ -11,7 +12,7 @@
 <body>
 <nav class="navbar navbar-expand-md navbar-dark no-print" style="background:#0b3d6e">
   <div class="container">
-    <a class="navbar-brand" href="{% url 'portal_inicio' %}"><i class="bi bi-buildings"></i> {{ escritorio.nome_escritorio }}</a>
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'portal_inicio' %}"><img src="{% static 'img/logo-escudo.webp' %}" alt="" height="34"> {{ escritorio.nome_escritorio }}</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"><span class="navbar-toggler-icon"></span></button>
     <div class="collapse navbar-collapse" id="menu">
       <ul class="navbar-nav me-auto">

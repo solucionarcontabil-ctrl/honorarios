@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Sistema{% endblock %} · {{ escritorio.nome_escritorio|default:"Sistema contábil" }}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'css/sistema.css' %}" rel="stylesheet">
@@ -15,7 +16,7 @@
   <aside class="sidebar recolhido no-print" id="sidebar">
     <div class="d-flex align-items-center">
       <a class="brand flex-grow-1" href="{% url 'painel' %}">
-        <div class="logo">{{ escritorio.iniciais }}</div>
+        <img class="logo-img" src="{% static 'img/logo-escudo.webp' %}" alt="{{ escritorio.nome_escritorio }}">
         <div><strong>{{ escritorio.nome_escritorio }}</strong><small>Sistema contábil próprio</small></div>
       </a>
       <button type="button" class="btn btn-sm btn-outline-light me-3 d-lg-none" onclick="document.getElementById('sidebar').classList.toggle('recolhido')"><i class="bi bi-list"></i> Menu</button>

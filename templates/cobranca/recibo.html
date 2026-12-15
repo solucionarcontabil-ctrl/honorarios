@@ -1,9 +1,11 @@
-{% load moeda %}<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>Recibo</title>
+{% load moeda static %}<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>Recibo</title>
+<link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
 <style>body{font-family:Arial,sans-serif;max-width:720px;margin:40px auto;color:#222}h1{text-align:center;font-size:22px;letter-spacing:2px}
 .box{border:1px solid #333;padding:24px}.valor{float:right;border:1px solid #333;padding:6px 12px;font-weight:bold}.ass{margin-top:60px;text-align:center}
 .ass div{border-top:1px solid #333;width:60%;margin:0 auto;padding-top:4px}@media print{button{display:none}}</style></head>
 <body><button onclick="print()">Imprimir</button>
 <div class="box">
+  <div style="text-align:center"><img src="{% static 'img/logo-solucionar.webp' %}" alt="{{ config.nome_escritorio }}" style="width:240px;max-width:70%"></div>
   <span class="valor">{{ c.valor_pago|brl }}</span>
   <h1>RECIBO</h1>
   <p>Recebemos de <b>{{ c.cliente.nome }}</b>, inscrito(a) no {% if c.cliente.tipo_pessoa == 'PJ' %}CNPJ{% else %}CPF{% endif %} sob nº <b>{{ c.cliente.documento_formatado }}</b>,
