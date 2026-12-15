@@ -37,7 +37,8 @@ class ReceitaMensal(models.Model):
     competencia = models.DateField(db_index=True)
     tipo = models.CharField(max_length=30, choices=TIPOS_RECEITA)
     valor = models.DecimalField(max_digits=15, decimal_places=2)
-    origem = models.CharField(max_length=6, choices=[("XML", "Notas fiscais"), ("MANUAL", "Digitado")], default="MANUAL")
+    origem = models.CharField(max_length=7, choices=[("XML", "Notas fiscais"), ("MANUAL", "Digitado"),
+                                                     ("DOMINIO", "Importado do Domínio")], default="MANUAL")
     alterado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     alterado_em = models.DateTimeField(auto_now=True)
 

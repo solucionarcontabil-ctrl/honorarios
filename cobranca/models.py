@@ -319,11 +319,22 @@ class Contrato(models.Model):
     )
     forma_pagamento = models.CharField("forma de pagamento", max_length=10, choices=FORMAS, default="UNDEFINED")
     ativo = models.BooleanField(default=True)
+    origem_ref = models.CharField(
+        max_length=60, blank=True, db_index=True, editable=False,
+        help_text="Chave do registro na origem quando importado (ex.: DOMINIO:HRCONTRATO:12). "
+                  "É a chave de idempotência da importação; vazio = criado na tela.",
+    )
 
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["cliente__nome", "descricao"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["origem_ref"], condition=~models.Q(origem_ref=""),
+                name="contrato_origem_ref_unica",
+            )
+        ]
 
     def __str__(self):
         return f"{self.cliente} — {self.descricao}"
@@ -407,6 +418,11 @@ class Cobranca(models.Model):
     )
 
     observacoes = models.TextField("observações", blank=True)
+    origem_ref = models.CharField(
+        max_length=60, blank=True, db_index=True, editable=False,
+        help_text="Chave do registro na origem quando importado (ex.: DOMINIO:HRITEM:1:1:1:1). "
+                  "É a chave de idempotência da importação; vazio = criada na tela.",
+    )
     criado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )
@@ -424,7 +440,11 @@ class Cobranca(models.Model):
                 fields=["contrato", "competencia", "tipo"],
                 condition=models.Q(tipo__in=["MENSAL", "13"]) & ~models.Q(status="CANCELADA"),
                 name="uma_cobranca_por_contrato_competencia",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["origem_ref"], condition=~models.Q(origem_ref=""),
+                name="cobranca_origem_ref_unica",
+            ),
         ]
 
     def __str__(self):
